@@ -6,45 +6,95 @@ local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
+local StarterGui = game:GetService("StarterGui")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local MaterialService = game:GetService("MaterialService")
+local WS = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 if not player then
-    return
+	return
 end
 
 local WALK_CONFIG = {
-    HubName = "WALK",
-    Title = "WALK : AFK",
-    GuiName = "WalkAFKGui",
-    OwnerName = "جعفر",
-    OwnerUser = "Walker_20085",
-    OwnerId = 11478052594,
-    CommandsUrl = "https://raw.githubusercontent.com/Walker20085/Walker-bans/refs/heads/main/walk_commands.json",
-    WebhookUrl = "https://discord.com/api/webhooks/1584180318687203489/VnNm8QiyJ6kfl6Sr0WJxAWbuA4tfuvxmTxJ_-nhIcTUv5F9hqeff0dGEo9c9mkC0LHKV",
-    PollInterval = 15, -- ثواني بين كل فحص لأوامر GitHub
-    LogOwner = true,   -- غيّرها إلى false إذا ما تريد يوصلك إشعار لما أنت تشغّل السكربت
+	HubName = "WALK",
+	Title = "WALK : AFK",
+	GuiName = "WalkAFKGui",
+	OwnerName = "جعفر",
+	OwnerUser = "Walker_20085",
+	OwnerId = 11478052594,
+	CommandsUrl = "https://raw.githubusercontent.com/Walker20085/Walker-bans/refs/heads/main/walk_commands.json",
+	WebhookUrl = "https://discord.com/api/webhooks/1584180318687203489/VnNm8QiyJ6kfl6Sr0WJxAWbuA4tfuvxmTxJ_-nhIcTUv5F9hqeff0dGEo9c9mkC0LHKV",
+	PollInterval = 15,
+	LogOwner = true,
 }
 
 local function isWalkOwner(plr)
-    if not plr then
-        return false
-    end
-    return plr.UserId == WALK_CONFIG.OwnerId or plr.Name == WALK_CONFIG.OwnerUser
+	if not plr then
+		return false
+	end
+	return plr.UserId == WALK_CONFIG.OwnerId or plr.Name == WALK_CONFIG.OwnerUser
 end
 
 local isOwner = isWalkOwner(player)
 
 local function getGuiParent()
-    if gethui then
-        return gethui()
-    end
-    return CoreGui
+	if gethui then
+		return gethui()
+	end
+	return CoreGui
 end
 
 local guiParent = getGuiParent()
 
 if guiParent:FindFirstChild(WALK_CONFIG.GuiName) then
-    guiParent[WALK_CONFIG.GuiName]:Destroy()
+	guiParent[WALK_CONFIG.GuiName]:Destroy()
+end
+
+--------------------------------------------------
+-- Helpers
+--------------------------------------------------
+
+local function formatTime(seconds)
+	local hours = math.floor(seconds / 3600)
+	local minutes = math.floor((seconds % 3600) / 60)
+	local secs = math.floor(seconds % 60)
+	return string.format("%02d:%02d:%02d", hours, minutes, secs)
+end
+
+local function notifyUser(title, text, duration)
+	pcall(function()
+		StarterGui:SetCore("SendNotification", {
+			Title = title,
+			Text = text,
+			Duration = duration or 3,
+		})
+	end)
+end
+
+local function playClickSound()
+	pcall(function()
+		local sound = Instance.new("Sound")
+		sound.SoundId = "rbxassetid://12221967"
+		sound.Volume = 0.35
+		sound.Parent = SoundService
+		sound:Play()
+		sound.Ended:Once(function()
+			sound:Destroy()
+		end)
+	end)
+end
+
+local function disconnectAll(conns)
+	for _, c in ipairs(conns) do
+		pcall(function()
+			c:Disconnect()
+		end)
+	end
+	table.clear(conns)
 end
 
 --------------------------------------------------
@@ -55,6 +105,7 @@ local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = WALK_CONFIG.GuiName
 ScreenGui.Parent = guiParent
 ScreenGui.ResetOnSpawn = false
+ScreenGui.DisplayOrder = 9999
 
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
@@ -65,9 +116,7 @@ MainFrame.Size = UDim2.new(0, 270, 0, 270)
 MainFrame.Active = true
 MainFrame.Draggable = true
 
-local UICorner = Instance.new("UICorner")
-UICorner.CornerRadius = UDim.new(0, 12)
-UICorner.Parent = MainFrame
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
 
 local UIStroke = Instance.new("UIStroke")
 UIStroke.Parent = MainFrame
@@ -79,34 +128,28 @@ ParticleContainer.Name = "Particles"
 ParticleContainer.Parent = MainFrame
 
 task.spawn(function()
-    while ScreenGui.Parent do
-        local dot = Instance.new("Frame")
-        dot.Size = UDim2.new(0, math.random(4, 8), 0, math.random(4, 8))
-        dot.Position = UDim2.new(math.random(0, 95) / 100, 0, 0, -10)
-        dot.BackgroundColor3 = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(255, 30, 30)
-        dot.BorderSizePixel = 0
-        dot.Parent = ParticleContainer
+	while ScreenGui.Parent do
+		local dot = Instance.new("Frame")
+		dot.Size = UDim2.new(0, math.random(4, 8), 0, math.random(4, 8))
+		dot.Position = UDim2.new(math.random(0, 95) / 100, 0, 0, -10)
+		dot.BackgroundColor3 = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(255, 30, 30)
+		dot.BorderSizePixel = 0
+		dot.Parent = ParticleContainer
+		Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
 
-        local dotCorner = Instance.new("UICorner")
-        dotCorner.CornerRadius = UDim.new(1, 0)
-        dotCorner.Parent = dot
-
-        task.spawn(function()
-            local duration = math.random(3, 6)
-            local elapsed = 0
-            local startX = dot.Position.X.Scale
-
-            while elapsed < duration and dot.Parent do
-                elapsed = elapsed + RunService.RenderStepped:Wait()
-                local alpha = elapsed / duration
-                dot.Position = UDim2.new(startX + math.sin(alpha * 10) * 0.05, 0, alpha, 0)
-            end
-
-            dot:Destroy()
-        end)
-
-        task.wait(0.3)
-    end
+		task.spawn(function()
+			local duration = math.random(3, 6)
+			local elapsed = 0
+			local startX = dot.Position.X.Scale
+			while elapsed < duration and dot.Parent do
+				elapsed = elapsed + RunService.RenderStepped:Wait()
+				local alpha = elapsed / duration
+				dot.Position = UDim2.new(startX + math.sin(alpha * 10) * 0.05, 0, alpha, 0)
+			end
+			dot:Destroy()
+		end)
+		task.wait(0.3)
+	end
 end)
 
 local TopBar = Instance.new("Frame")
@@ -120,16 +163,13 @@ PlayerImage.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 PlayerImage.Position = UDim2.new(0, 10, 0, 8)
 PlayerImage.Size = UDim2.new(0, 30, 0, 30)
 pcall(function()
-    PlayerImage.Image = Players:GetUserThumbnailAsync(
-        player.UserId,
-        Enum.ThumbnailType.HeadShot,
-        Enum.ThumbnailSize.Size420x420
-    )
+	PlayerImage.Image = Players:GetUserThumbnailAsync(
+		player.UserId,
+		Enum.ThumbnailType.HeadShot,
+		Enum.ThumbnailSize.Size420x420
+	)
 end)
-
-local ImgCorner = Instance.new("UICorner")
-ImgCorner.CornerRadius = UDim.new(1, 0)
-ImgCorner.Parent = PlayerImage
+Instance.new("UICorner", PlayerImage).CornerRadius = UDim.new(1, 0)
 
 local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Parent = TopBar
@@ -167,34 +207,70 @@ local SettingsMenu = Instance.new("Frame")
 SettingsMenu.Name = "SettingsMenu"
 SettingsMenu.Parent = MainFrame
 SettingsMenu.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-SettingsMenu.Position = UDim2.new(1, -110, 0, 45)
-SettingsMenu.Size = UDim2.new(0, 100, 0, 35)
+SettingsMenu.Position = UDim2.new(1, -168, 0, 45)
+SettingsMenu.Size = UDim2.new(0, 158, 0, 180)
 SettingsMenu.Visible = false
-
-local MenuCorner = Instance.new("UICorner")
-MenuCorner.CornerRadius = UDim.new(0, 6)
-MenuCorner.Parent = SettingsMenu
+SettingsMenu.ZIndex = 10
+Instance.new("UICorner", SettingsMenu).CornerRadius = UDim.new(0, 8)
 
 local MenuStroke = Instance.new("UIStroke")
 MenuStroke.Parent = SettingsMenu
-MenuStroke.Color = Color3.fromRGB(150, 20, 20)
+MenuStroke.Color = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(150, 20, 20)
+
+local LogBtn = Instance.new("TextButton")
+LogBtn.Parent = SettingsMenu
+LogBtn.BackgroundTransparency = 1
+LogBtn.Position = UDim2.new(0, 0, 0, 0)
+LogBtn.Size = UDim2.new(1, 0, 0, 36)
+LogBtn.Font = Enum.Font.SourceSansBold
+LogBtn.Text = "لوق الدخول والخروج"
+LogBtn.TextColor3 = Color3.fromRGB(220, 190, 255)
+LogBtn.TextSize = 13
+LogBtn.ZIndex = 11
+
+local AntiFlingBtn = Instance.new("TextButton")
+AntiFlingBtn.Parent = SettingsMenu
+AntiFlingBtn.BackgroundTransparency = 1
+AntiFlingBtn.Position = UDim2.new(0, 0, 0, 36)
+AntiFlingBtn.Size = UDim2.new(1, 0, 0, 36)
+AntiFlingBtn.Font = Enum.Font.SourceSansBold
+AntiFlingBtn.Text = "WALK Anti-Fling"
+AntiFlingBtn.TextColor3 = Color3.fromRGB(255, 90, 90)
+AntiFlingBtn.TextSize = 13
+AntiFlingBtn.ZIndex = 11
+
+local AntiHubBtn = Instance.new("TextButton")
+AntiHubBtn.Parent = SettingsMenu
+AntiHubBtn.BackgroundTransparency = 1
+AntiHubBtn.Position = UDim2.new(0, 0, 0, 72)
+AntiHubBtn.Size = UDim2.new(1, 0, 0, 36)
+AntiHubBtn.Font = Enum.Font.SourceSansBold
+AntiHubBtn.Text = "WALK Anti Hub"
+AntiHubBtn.TextColor3 = Color3.fromRGB(255, 215, 0)
+AntiHubBtn.TextSize = 13
+AntiHubBtn.ZIndex = 11
+
+local FpsBtn = Instance.new("TextButton")
+FpsBtn.Parent = SettingsMenu
+FpsBtn.BackgroundTransparency = 1
+FpsBtn.Position = UDim2.new(0, 0, 0, 108)
+FpsBtn.Size = UDim2.new(1, 0, 0, 36)
+FpsBtn.Font = Enum.Font.SourceSansBold
+FpsBtn.Text = "⚡ WALK FPS Boost"
+FpsBtn.TextColor3 = Color3.fromRGB(0, 255, 140)
+FpsBtn.TextSize = 13
+FpsBtn.ZIndex = 11
 
 local DeleteBtn = Instance.new("TextButton")
 DeleteBtn.Parent = SettingsMenu
 DeleteBtn.BackgroundTransparency = 1
-DeleteBtn.Size = UDim2.new(1, 0, 1, 0)
+DeleteBtn.Position = UDim2.new(0, 0, 0, 144)
+DeleteBtn.Size = UDim2.new(1, 0, 0, 36)
 DeleteBtn.Font = Enum.Font.SourceSansBold
 DeleteBtn.Text = "حذف السكربت"
 DeleteBtn.TextColor3 = Color3.fromRGB(255, 60, 60)
-DeleteBtn.TextSize = 14
-
-SettingsBtn.MouseButton1Click:Connect(function()
-    SettingsMenu.Visible = not SettingsMenu.Visible
-end)
-
-DeleteBtn.MouseButton1Click:Connect(function()
-    ScreenGui:Destroy()
-end)
+DeleteBtn.TextSize = 13
+DeleteBtn.ZIndex = 11
 
 local Divider = Instance.new("Frame")
 Divider.Parent = MainFrame
@@ -234,231 +310,1148 @@ StatusLabel.TextColor3 = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromR
 StatusLabel.TextSize = 15
 
 --------------------------------------------------
--- Map Session Timer (من وقت الدخول للماب) & Anti-Idle
+-- WALK FPS Boost (مدمج داخل الإعدادات)
+--------------------------------------------------
+
+local fpsBoostApplied = false
+
+local function runWalkFpsBoost()
+	if fpsBoostApplied then
+		notifyUser("WALK FPS", "تم تفعيل تحسين الفريمات مسبقاً", 2)
+		return
+	end
+	fpsBoostApplied = true
+
+	pcall(function()
+		local terrain = WS:FindFirstChildOfClass("Terrain")
+		if terrain then
+			terrain.WaterWaveSize = 0
+			terrain.WaterWaveSpeed = 0
+			terrain.WaterReflectance = 0
+			terrain.WaterTransparency = 0
+			if sethiddenproperty then
+				sethiddenproperty(terrain, "Decoration", false)
+			end
+		end
+	end)
+
+	pcall(function()
+		Lighting.GlobalShadows = false
+		Lighting.FogEnd = 9e9
+		Lighting.ShadowSoftness = 0
+		if sethiddenproperty then
+			sethiddenproperty(Lighting, "Technology", 2)
+		end
+	end)
+
+	pcall(function()
+		settings().Rendering.QualityLevel = 1
+		settings().Rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level04
+	end)
+
+	pcall(function()
+		for _, child in ipairs(MaterialService:GetChildren()) do
+			child:Destroy()
+		end
+		MaterialService.Use2022Materials = false
+	end)
+
+	local effectClasses = { ParticleEmitter = true, Trail = true, Smoke = true, Fire = true, Sparkles = true }
+	for _, obj in ipairs(WS:GetDescendants()) do
+		if effectClasses[obj.ClassName] then
+			pcall(function()
+				obj.Enabled = false
+			end)
+		elseif obj:IsA("PostEffect") then
+			pcall(function()
+				obj.Enabled = false
+			end)
+		elseif obj:IsA("BasePart") and (not player.Character or not obj:IsDescendantOf(player.Character)) then
+			pcall(function()
+				obj.Material = Enum.Material.SmoothPlastic
+				obj.Reflectance = 0
+			end)
+		end
+	end
+
+	pcall(function()
+		if setfpscap then
+			setfpscap(999)
+		end
+	end)
+
+	FpsBtn.Text = "⚡ WALK FPS Boost [ON]"
+	FpsBtn.TextColor3 = Color3.fromRGB(0, 255, 140)
+	notifyUser("WALK FPS", "تم تشغيل تقليل اللاج بنجاح", 3)
+end
+
+--------------------------------------------------
+-- WALK Anti-Fling Pro
+--------------------------------------------------
+
+local flingActive = false
+local lastSafeFlingCFrame = nil
+local flingConnection = nil
+
+local FlingFrame = Instance.new("Frame")
+FlingFrame.Name = "WalkAntiFlingFrame"
+FlingFrame.Size = UDim2.new(0, 230, 0, 180)
+FlingFrame.Position = UDim2.new(0.5, -115, 0.5, -90)
+FlingFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+FlingFrame.BorderSizePixel = 0
+FlingFrame.Visible = false
+FlingFrame.Active = true
+FlingFrame.Draggable = true
+FlingFrame.ZIndex = 25
+FlingFrame.Parent = ScreenGui
+Instance.new("UICorner", FlingFrame).CornerRadius = UDim.new(0, 14)
+
+local FlingStroke = Instance.new("UIStroke")
+FlingStroke.Color = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(255, 30, 30)
+FlingStroke.Thickness = 2
+FlingStroke.Parent = FlingFrame
+
+local FlingTop = Instance.new("Frame")
+FlingTop.Size = UDim2.new(1, 0, 0, 38)
+FlingTop.BackgroundColor3 = Color3.fromRGB(12, 2, 2)
+FlingTop.BorderSizePixel = 0
+FlingTop.ZIndex = 26
+FlingTop.Parent = FlingFrame
+Instance.new("UICorner", FlingTop).CornerRadius = UDim.new(0, 14)
+
+local FlingTitle = Instance.new("TextLabel")
+FlingTitle.Size = UDim2.new(1, -44, 1, 0)
+FlingTitle.Position = UDim2.new(0, 10, 0, 0)
+FlingTitle.BackgroundTransparency = 1
+FlingTitle.Text = "🛡️ WALK Anti-Fling"
+FlingTitle.TextColor3 = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(255, 30, 30)
+FlingTitle.TextSize = 13
+FlingTitle.Font = Enum.Font.GothamBlack
+FlingTitle.TextXAlignment = Enum.TextXAlignment.Left
+FlingTitle.ZIndex = 27
+FlingTitle.Parent = FlingTop
+
+local CloseFlingBtn = Instance.new("TextButton")
+CloseFlingBtn.Size = UDim2.new(0, 26, 0, 26)
+CloseFlingBtn.Position = UDim2.new(1, -34, 0.5, -13)
+CloseFlingBtn.BackgroundColor3 = Color3.fromRGB(140, 0, 0)
+CloseFlingBtn.Text = "✕"
+CloseFlingBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseFlingBtn.TextSize = 13
+CloseFlingBtn.Font = Enum.Font.GothamBold
+CloseFlingBtn.ZIndex = 27
+FlingTitle.Parent = FlingTop
+CloseFlingBtn.Parent = FlingTop
+Instance.new("UICorner", CloseFlingBtn).CornerRadius = UDim.new(0, 7)
+
+local FlingStatusBox = Instance.new("Frame")
+FlingStatusBox.Size = UDim2.new(1, -20, 0, 44)
+FlingStatusBox.Position = UDim2.new(0, 10, 0, 48)
+FlingStatusBox.BackgroundColor3 = Color3.fromRGB(12, 2, 2)
+FlingStatusBox.BorderSizePixel = 0
+FlingStatusBox.ZIndex = 26
+FlingStatusBox.Parent = FlingFrame
+Instance.new("UICorner", FlingStatusBox).CornerRadius = UDim.new(0, 10)
+
+local FlingStatusText = Instance.new("TextLabel")
+FlingStatusText.Size = UDim2.new(1, -16, 1, 0)
+FlingStatusText.Position = UDim2.new(0, 8, 0, 0)
+FlingStatusText.BackgroundTransparency = 1
+FlingStatusText.Text = "⚪ الحماية غير مفعلة"
+FlingStatusText.TextColor3 = Color3.fromRGB(165, 130, 130)
+FlingStatusText.TextSize = 12
+FlingStatusText.Font = Enum.Font.GothamBold
+FlingStatusText.ZIndex = 27
+FlingStatusText.Parent = FlingStatusBox
+
+local FlingActionBtn = Instance.new("TextButton")
+FlingActionBtn.Size = UDim2.new(1, -20, 0, 40)
+FlingActionBtn.Position = UDim2.new(0, 10, 0, 102)
+FlingActionBtn.BackgroundColor3 = Color3.fromRGB(140, 0, 0)
+FlingActionBtn.Text = "START PROTECTION"
+FlingActionBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+FlingActionBtn.TextSize = 12
+FlingActionBtn.Font = Enum.Font.GothamBold
+FlingActionBtn.ZIndex = 26
+FlingActionBtn.Parent = FlingFrame
+Instance.new("UICorner", FlingActionBtn).CornerRadius = UDim.new(0, 10)
+
+local FlingCredit = Instance.new("TextLabel")
+FlingCredit.Size = UDim2.new(1, 0, 0, 18)
+FlingCredit.Position = UDim2.new(0, 0, 1, -22)
+FlingCredit.BackgroundTransparency = 1
+FlingCredit.Text = isOwner and ("OWNER: " .. WALK_CONFIG.OwnerName .. " | " .. WALK_CONFIG.HubName) or ("by : " .. WALK_CONFIG.OwnerName)
+FlingCredit.TextColor3 = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(255, 30, 30)
+FlingCredit.TextSize = 10
+FlingCredit.Font = Enum.Font.Gotham
+FlingCredit.ZIndex = 26
+FlingCredit.Parent = FlingFrame
+
+local function updateFlingUI()
+	if flingActive then
+		FlingStatusText.Text = "✅ الحماية مفعلة (WALK)"
+		FlingStatusText.TextColor3 = Color3.fromRGB(0, 255, 120)
+		FlingActionBtn.Text = "STOP PROTECTION"
+		FlingActionBtn.BackgroundColor3 = Color3.fromRGB(0, 140, 70)
+		FlingStroke.Color = Color3.fromRGB(0, 255, 120)
+	else
+		FlingStatusText.Text = "⚪ الحماية غير مفعلة"
+		FlingStatusText.TextColor3 = Color3.fromRGB(165, 130, 130)
+		FlingActionBtn.Text = "START PROTECTION"
+		FlingActionBtn.BackgroundColor3 = Color3.fromRGB(140, 0, 0)
+		FlingStroke.Color = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(255, 30, 30)
+	end
+end
+
+local function antiFlingStep()
+	local character = player.Character
+	if not character or not character.Parent then
+		return
+	end
+	local rootPart = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not rootPart or not humanoid then
+		return
+	end
+
+	local velocity = rootPart.AssemblyLinearVelocity.Magnitude
+	if velocity > 100 then
+		if lastSafeFlingCFrame then
+			rootPart.CFrame = lastSafeFlingCFrame
+		end
+		rootPart.AssemblyLinearVelocity = Vector3.zero
+		rootPart.AssemblyAngularVelocity = Vector3.zero
+		if humanoid.PlatformStand then
+			humanoid.PlatformStand = false
+		end
+	elseif velocity < 50 then
+		lastSafeFlingCFrame = rootPart.CFrame
+	end
+end
+
+local function startAntiFling()
+	if flingConnection then
+		flingConnection:Disconnect()
+	end
+	local character = player.Character
+	if character then
+		local rootPart = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("UpperTorso")
+		if rootPart then
+			lastSafeFlingCFrame = rootPart.CFrame
+		end
+	end
+	flingConnection = RunService.Heartbeat:Connect(function()
+		if flingActive then
+			pcall(antiFlingStep)
+		end
+	end)
+end
+
+local function stopAntiFling()
+	if flingConnection then
+		flingConnection:Disconnect()
+		flingConnection = nil
+	end
+end
+
+FlingActionBtn.MouseButton1Click:Connect(function()
+	playClickSound()
+	flingActive = not flingActive
+	if flingActive then
+		startAntiFling()
+	else
+		stopAntiFling()
+	end
+	updateFlingUI()
+end)
+
+CloseFlingBtn.MouseButton1Click:Connect(function()
+	playClickSound()
+	FlingFrame.Visible = false
+end)
+
+updateFlingUI()
+
+--------------------------------------------------
+-- WALK Anti Hub (داخل الإعدادات)
+--------------------------------------------------
+
+local C_BLACK = Color3.fromRGB(8, 0, 0)
+local C_NEON = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(255, 50, 50)
+local C_HOVER = Color3.fromRGB(180, 0, 0)
+local C_GREEN = Color3.fromRGB(0, 200, 100)
+local C_GRAY = Color3.fromRGB(200, 120, 120)
+local C_WHITE = Color3.fromRGB(255, 230, 230)
+
+local function showWalkNotify(text)
+	notifyUser(WALK_CONFIG.HubName .. " Anti Hub", text, 3)
+end
+
+local function matchesList(str, list)
+	if not str then
+		return false
+	end
+	local lower = str:lower()
+	for _, kw in ipairs(list) do
+		if lower:find(kw, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+local function isCharPart(obj)
+	if not obj then
+		return false
+	end
+	local char = player.Character
+	if char and obj:IsDescendantOf(char) then
+		return true
+	end
+	local parent = obj.Parent
+	while parent do
+		if parent:IsA("Model") and Players:GetPlayerFromCharacter(parent) then
+			return true
+		end
+		parent = parent.Parent
+	end
+	return false
+end
+
+local function unfreezePlayer()
+	local char = player.Character
+	if not char then
+		return
+	end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.PlatformStand = false
+		hum.Sit = false
+		if hum.WalkSpeed <= 0.1 then
+			hum.WalkSpeed = 16
+		end
+		if hum.JumpPower <= 0.1 and hum.UseJumpPower then
+			hum.JumpPower = 50
+		end
+	end
+	for _, v in ipairs(char:GetDescendants()) do
+		if v:IsA("BasePart") and v.Anchored then
+			v.Anchored = false
+		end
+		if v:IsA("BodyPosition") or v:IsA("BodyVelocity") or v:IsA("BodyGyro") or v:IsA("BodyAngularVelocity") then
+			pcall(function()
+				v:Destroy()
+			end)
+		end
+	end
+end
+
+local FreezeMod = { running = false, conns = {} }
+function FreezeMod:start()
+	table.insert(self.conns, RunService.Heartbeat:Connect(function()
+		if self.running then
+			pcall(unfreezePlayer)
+		end
+	end))
+	showWalkNotify("تم تشغيل حماية Freeze")
+end
+function FreezeMod:stop()
+	disconnectAll(self.conns)
+	showWalkNotify("تم إيقاف حماية Freeze")
+end
+
+local JailMod = { running = false, conns = {} }
+local JAIL_KEYWORDS = { "jail", "jc", "cage", "prison", "cell", "crate", "trap", "snare", "barrier" }
+function JailMod:start()
+	table.insert(self.conns, WS.DescendantAdded:Connect(function(obj)
+		if not self.running or not obj or not obj.Parent or isCharPart(obj) then
+			return
+		end
+		if matchesList(obj.Name, JAIL_KEYWORDS) then
+			pcall(function()
+				obj:Destroy()
+			end)
+		end
+	end))
+	showWalkNotify("تم تفعيل حماية JC")
+end
+function JailMod:stop()
+	disconnectAll(self.conns)
+	showWalkNotify("تم إيقاف حماية JC")
+end
+
+local IceMod = { running = false, conns = {} }
+local ICE_KEYWORDS = { "ice", "iceblock", "icecube", "icecage", "glacier", "snow", "frost", "icicle" }
+function IceMod:start()
+	table.insert(self.conns, RunService.Heartbeat:Connect(function()
+		if not self.running then
+			return
+		end
+		local char = player.Character
+		if not char then
+			return
+		end
+		for _, v in ipairs(char:GetChildren()) do
+			if matchesList(v.Name, ICE_KEYWORDS) then
+				pcall(function()
+					v:Destroy()
+				end)
+			end
+		end
+		pcall(unfreezePlayer)
+	end))
+	showWalkNotify("تم تشغيل حماية من ice")
+end
+function IceMod:stop()
+	disconnectAll(self.conns)
+	showWalkNotify("تم إيقاف حماية Ice")
+end
+
+local FlingMod = { running = false, conns = {}, lastSafeCFrame = nil }
+function FlingMod:start()
+	table.insert(self.conns, RunService.Heartbeat:Connect(function()
+		if not self.running then
+			return
+		end
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not hrp or not hum then
+			return
+		end
+		local vel = hrp.AssemblyLinearVelocity.Magnitude
+		local ang = hrp.AssemblyAngularVelocity.Magnitude
+		if vel > 70 or ang > 30 then
+			if self.lastSafeCFrame then
+				hrp.CFrame = self.lastSafeCFrame
+			end
+			hrp.AssemblyLinearVelocity = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
+			if hum.PlatformStand then
+				hum.PlatformStand = false
+			end
+		elseif vel < 40 and ang < 15 then
+			self.lastSafeCFrame = hrp.CFrame
+		end
+	end))
+	showWalkNotify("تم تفعيل حماية من fling")
+end
+function FlingMod:stop()
+	disconnectAll(self.conns)
+	showWalkNotify("تم إيقاف حماية Fling")
+end
+
+local ExplodeMod = { running = false, conns = {} }
+local EFFECT_TYPES = { Explosion = true, Fire = true, Smoke = true, Sparkles = true, ParticleEmitter = true, Beam = true, Trail = true }
+function ExplodeMod:start()
+	local function clean(container)
+		if not container then
+			return
+		end
+		table.insert(self.conns, container.DescendantAdded:Connect(function(desc)
+			if self.running and EFFECT_TYPES[desc.ClassName] then
+				pcall(function()
+					desc:Destroy()
+				end)
+			end
+		end))
+	end
+	if player.Character then
+		clean(player.Character)
+	end
+	table.insert(self.conns, player.CharacterAdded:Connect(clean))
+	showWalkNotify("تم تشغيل حماية من explode")
+end
+function ExplodeMod:stop()
+	disconnectAll(self.conns)
+	showWalkNotify("تم إيقاف حماية Explode")
+end
+
+local BangMod = { running = false, taskThread = nil }
+function BangMod:start()
+	self.taskThread = task.spawn(function()
+		while self.running do
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if hrp and hum then
+				local cf = hrp.CFrame
+				local offset = hum.CameraOffset
+				hrp.CFrame = cf * CFrame.new(0, -200000, 0)
+				RunService.RenderStepped:Wait()
+				if hrp.Parent then
+					hrp.CFrame = cf
+					hum.CameraOffset = offset
+				end
+			end
+			task.wait(0.05)
+		end
+	end)
+	showWalkNotify("تم تفعيل حماية Bang")
+end
+function BangMod:stop()
+	if self.taskThread then
+		pcall(function()
+			task.cancel(self.taskThread)
+		end)
+		self.taskThread = nil
+	end
+	showWalkNotify("تم إيقاف حماية Bang")
+end
+
+local CharMod = { running = false, thread = nil }
+function CharMod:start()
+	self.thread = task.spawn(function()
+		while self.running do
+			local remote = ReplicatedStorage:FindFirstChild("ChangeSkin")
+			if remote and remote:IsA("RemoteEvent") then
+				pcall(function()
+					remote:FireServer(player.Name)
+				end)
+			end
+			RunService.Heartbeat:Wait()
+		end
+	end)
+	showWalkNotify("تم تفعيل حماية Char")
+end
+function CharMod:stop()
+	if self.thread then
+		pcall(function()
+			task.cancel(self.thread)
+		end)
+		self.thread = nil
+	end
+	showWalkNotify("تم إيقاف حماية Char")
+end
+
+local EmoteMod = { running = false, conns = {} }
+function EmoteMod:start()
+	table.insert(self.conns, RunService.Heartbeat:Connect(function()
+		if not self.running then
+			return
+		end
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.Sit = false
+			hum.PlatformStand = false
+			local animator = hum:FindFirstChild("Animator")
+			if animator then
+				for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+					pcall(function()
+						track:Stop()
+					end)
+				end
+			end
+		end
+	end))
+	showWalkNotify("تم تشغيل حماية emote x dog")
+end
+function EmoteMod:stop()
+	disconnectAll(self.conns)
+	showWalkNotify("تم إيقاف حماية emote x dog")
+end
+
+local hubButtonsData = {
+	{ name = "Anti Freeze", module = FreezeMod },
+	{ name = "Anti Jail", module = JailMod },
+	{ name = "Anti Ice", module = IceMod },
+	{ name = "Anti Fling", module = FlingMod },
+	{ name = "Anti Explode", module = ExplodeMod },
+	{ name = "Anti Bang", module = BangMod },
+	{ name = "Anti Char+worm", module = CharMod },
+	{ name = "Anti emote x dog", module = EmoteMod },
+}
+
+local AntiHubFrame = Instance.new("Frame")
+AntiHubFrame.Name = "WalkAntiHubFrame"
+AntiHubFrame.Size = UDim2.new(0, 330, 0, 360)
+AntiHubFrame.Position = UDim2.new(0.5, -165, 0.5, -180)
+AntiHubFrame.BackgroundColor3 = C_BLACK
+AntiHubFrame.BorderSizePixel = 0
+AntiHubFrame.Visible = false
+AntiHubFrame.Active = true
+AntiHubFrame.Draggable = true
+AntiHubFrame.ClipsDescendants = true
+AntiHubFrame.ZIndex = 30
+AntiHubFrame.Parent = ScreenGui
+Instance.new("UICorner", AntiHubFrame).CornerRadius = UDim.new(0, 16)
+Instance.new("UIStroke", AntiHubFrame).Color = C_NEON
+
+local hubSidebar = Instance.new("Frame", AntiHubFrame)
+hubSidebar.Size = UDim2.new(0, 88, 1, 0)
+hubSidebar.BackgroundColor3 = Color3.fromRGB(28, 0, 0)
+hubSidebar.BorderSizePixel = 0
+hubSidebar.ZIndex = 31
+Instance.new("UICorner", hubSidebar).CornerRadius = UDim.new(0, 16)
+
+local hubSideTitle = Instance.new("TextLabel", hubSidebar)
+hubSideTitle.Size = UDim2.new(1, 0, 0, 22)
+hubSideTitle.Position = UDim2.new(0, 0, 0, 14)
+hubSideTitle.BackgroundTransparency = 1
+hubSideTitle.Text = "WALK HUB"
+hubSideTitle.Font = Enum.Font.GothamBlack
+hubSideTitle.TextSize = 11
+hubSideTitle.TextColor3 = C_NEON
+hubSideTitle.ZIndex = 32
+
+local hubSideOwner = Instance.new("TextLabel", hubSidebar)
+hubSideOwner.Size = UDim2.new(1, 0, 0, 18)
+hubSideOwner.Position = UDim2.new(0, 0, 0, 36)
+hubSideOwner.BackgroundTransparency = 1
+hubSideOwner.Text = WALK_CONFIG.OwnerName
+hubSideOwner.Font = Enum.Font.GothamBold
+hubSideOwner.TextSize = 10
+hubSideOwner.TextColor3 = C_WHITE
+hubSideOwner.ZIndex = 32
+
+local hubStatusLbl = Instance.new("TextLabel", hubSidebar)
+hubStatusLbl.Size = UDim2.new(1, 0, 0, 18)
+hubStatusLbl.Position = UDim2.new(0, 0, 0, 84)
+hubStatusLbl.BackgroundTransparency = 1
+hubStatusLbl.Text = "INACTIVE"
+hubStatusLbl.Font = Enum.Font.GothamBold
+hubStatusLbl.TextSize = 9
+hubStatusLbl.TextColor3 = C_GRAY
+hubStatusLbl.ZIndex = 32
+
+local hubCountLbl = Instance.new("TextLabel", hubSidebar)
+hubCountLbl.Size = UDim2.new(1, 0, 0, 18)
+hubCountLbl.Position = UDim2.new(0, 0, 0, 106)
+hubCountLbl.BackgroundTransparency = 1
+hubCountLbl.Text = "0/8"
+hubCountLbl.Font = Enum.Font.GothamBold
+hubCountLbl.TextSize = 10
+hubCountLbl.TextColor3 = C_GRAY
+hubCountLbl.ZIndex = 32
+
+local hubRightArea = Instance.new("Frame", AntiHubFrame)
+hubRightArea.Size = UDim2.new(1, -88, 1, 0)
+hubRightArea.Position = UDim2.new(0, 88, 0, 0)
+hubRightArea.BackgroundTransparency = 1
+hubRightArea.ZIndex = 31
+
+local hubTitleLbl = Instance.new("TextLabel", hubRightArea)
+hubTitleLbl.Size = UDim2.new(1, -44, 0, 24)
+hubTitleLbl.Position = UDim2.new(0, 10, 0, 8)
+hubTitleLbl.BackgroundTransparency = 1
+hubTitleLbl.Text = "WALK | حمايات الأوامر"
+hubTitleLbl.Font = Enum.Font.GothamBlack
+hubTitleLbl.TextSize = 13
+hubTitleLbl.TextColor3 = C_NEON
+hubTitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+hubTitleLbl.ZIndex = 32
+
+local closeHubBtn = Instance.new("TextButton", hubRightArea)
+closeHubBtn.Size = UDim2.new(0, 26, 0, 26)
+closeHubBtn.Position = UDim2.new(1, -34, 0, 8)
+closeHubBtn.BackgroundColor3 = Color3.fromRGB(160, 0, 0)
+closeHubBtn.Text = "×"
+closeHubBtn.TextColor3 = Color3.new(1, 1, 1)
+closeHubBtn.Font = Enum.Font.GothamBold
+closeHubBtn.TextSize = 16
+closeHubBtn.ZIndex = 33
+Instance.new("UICorner", closeHubBtn).CornerRadius = UDim.new(0, 7)
+
+local hubScroll = Instance.new("ScrollingFrame", hubRightArea)
+hubScroll.Size = UDim2.new(1, -16, 1, -48)
+hubScroll.Position = UDim2.new(0, 8, 0, 40)
+hubScroll.BackgroundColor3 = Color3.fromRGB(14, 0, 0)
+hubScroll.BackgroundTransparency = 0.3
+hubScroll.BorderSizePixel = 0
+hubScroll.ScrollBarThickness = 3
+hubScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+hubScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+hubScroll.ZIndex = 32
+Instance.new("UICorner", hubScroll).CornerRadius = UDim.new(0, 10)
+
+local hubLayout = Instance.new("UIListLayout", hubScroll)
+hubLayout.Padding = UDim.new(0, 6)
+hubLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+hubLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+local hubPad = Instance.new("UIPadding", hubScroll)
+hubPad.PaddingTop = UDim.new(0, 8)
+hubPad.PaddingBottom = UDim.new(0, 8)
+
+local function updateHubSidebar()
+	local activeCount = 0
+	for _, entry in ipairs(hubButtonsData) do
+		if entry.module.running then
+			activeCount += 1
+		end
+	end
+	hubCountLbl.Text = activeCount .. "/8"
+	if activeCount > 0 then
+		hubStatusLbl.Text = "ACTIVE"
+		hubStatusLbl.TextColor3 = C_GREEN
+	else
+		hubStatusLbl.Text = "INACTIVE"
+		hubStatusLbl.TextColor3 = C_GRAY
+	end
+end
+
+for i, entry in ipairs(hubButtonsData) do
+	local btn = Instance.new("TextButton")
+	btn.Name = entry.name
+	btn.Size = UDim2.new(1, -16, 0, 38)
+	btn.BackgroundColor3 = C_HOVER
+	btn.Text = entry.name .. "  [OFF]"
+	btn.TextColor3 = C_WHITE
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 11
+	btn.LayoutOrder = i
+	btn.ZIndex = 33
+	btn.Parent = hubScroll
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+
+	btn.MouseButton1Click:Connect(function()
+		playClickSound()
+		if entry.module.running then
+			entry.module.running = false
+			if entry.module.stop then
+				entry.module:stop()
+			end
+			btn.BackgroundColor3 = C_HOVER
+			btn.Text = entry.name .. "  [OFF]"
+		else
+			entry.module.running = true
+			if entry.module.start then
+				entry.module:start()
+			end
+			btn.BackgroundColor3 = C_GREEN
+			btn.Text = entry.name .. "  [ON]"
+		end
+		updateHubSidebar()
+	end)
+end
+
+closeHubBtn.MouseButton1Click:Connect(function()
+	playClickSound()
+	AntiHubFrame.Visible = false
+end)
+
+updateHubSidebar()
+
+--------------------------------------------------
+-- Join / Leave Tracker Window
+--------------------------------------------------
+
+local TrackerFrame = Instance.new("Frame")
+TrackerFrame.Name = "WalkTrackerFrame"
+TrackerFrame.Parent = ScreenGui
+TrackerFrame.BackgroundColor3 = Color3.fromRGB(25, 0, 45)
+TrackerFrame.BorderSizePixel = 0
+TrackerFrame.Position = UDim2.new(0.5, -220, 0.5, -170)
+TrackerFrame.Size = UDim2.new(0, 440, 0, 340)
+TrackerFrame.Visible = false
+TrackerFrame.Active = true
+TrackerFrame.Draggable = true
+TrackerFrame.ZIndex = 20
+Instance.new("UICorner", TrackerFrame).CornerRadius = UDim.new(0, 12)
+
+local TrackerTitle = Instance.new("TextLabel")
+TrackerTitle.Parent = TrackerFrame
+TrackerTitle.Size = UDim2.new(1, -45, 0, 36)
+TrackerTitle.Position = UDim2.new(0, 10, 0, 4)
+TrackerTitle.BackgroundTransparency = 1
+TrackerTitle.Text = "WALK | لوق الدخول والخروج"
+TrackerTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+TrackerTitle.TextXAlignment = Enum.TextXAlignment.Left
+TrackerTitle.Font = Enum.Font.GothamBold
+TrackerTitle.TextSize = 15
+TrackerTitle.ZIndex = 21
+
+local CloseTrackerBtn = Instance.new("TextButton")
+CloseTrackerBtn.Parent = TrackerFrame
+CloseTrackerBtn.Size = UDim2.new(0, 28, 0, 28)
+CloseTrackerBtn.Position = UDim2.new(1, -36, 0, 8)
+CloseTrackerBtn.BackgroundColor3 = Color3.fromRGB(160, 0, 50)
+CloseTrackerBtn.Text = "✕"
+CloseTrackerBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseTrackerBtn.Font = Enum.Font.GothamBold
+CloseTrackerBtn.TextSize = 13
+CloseTrackerBtn.ZIndex = 21
+Instance.new("UICorner", CloseTrackerBtn).CornerRadius = UDim.new(0, 6)
+
+local NameInput = Instance.new("TextBox")
+NameInput.Parent = TrackerFrame
+NameInput.Size = UDim2.new(0.7, -14, 0, 32)
+NameInput.Position = UDim2.new(0.03, 0, 0, 48)
+NameInput.PlaceholderText = "اكتب اسم لاعب للمتابعة..."
+NameInput.Text = ""
+NameInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+NameInput.BackgroundColor3 = Color3.fromRGB(60, 0, 90)
+NameInput.Font = Enum.Font.Gotham
+NameInput.TextSize = 12
+NameInput.ClearTextOnFocus = false
+NameInput.ZIndex = 21
+Instance.new("UICorner", NameInput).CornerRadius = UDim.new(0, 8)
+
+local TrackStartBtn = Instance.new("TextButton")
+TrackStartBtn.Parent = TrackerFrame
+TrackStartBtn.Size = UDim2.new(0.22, 0, 0, 32)
+TrackStartBtn.Position = UDim2.new(0.75, 0, 0, 48)
+TrackStartBtn.Text = "بدء"
+TrackStartBtn.BackgroundColor3 = Color3.fromRGB(120, 0, 180)
+TrackStartBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+TrackStartBtn.Font = Enum.Font.GothamBold
+TrackStartBtn.TextSize = 13
+TrackStartBtn.ZIndex = 21
+Instance.new("UICorner", TrackStartBtn).CornerRadius = UDim.new(0, 8)
+
+local ScrollFrame = Instance.new("ScrollingFrame")
+ScrollFrame.Parent = TrackerFrame
+ScrollFrame.Size = UDim2.new(1, -20, 1, -96)
+ScrollFrame.Position = UDim2.new(0, 10, 0, 88)
+ScrollFrame.BackgroundTransparency = 1
+ScrollFrame.ScrollBarThickness = 5
+ScrollFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+ScrollFrame.ZIndex = 21
+
+local ListLayout = Instance.new("UIListLayout")
+ListLayout.Parent = ScrollFrame
+ListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+ListLayout.Padding = UDim.new(0, 5)
+
+ListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	ScrollFrame.CanvasSize = UDim2.new(0, 0, 0, ListLayout.AbsoluteContentSize.Y + 6)
+end)
+
+SettingsBtn.MouseButton1Click:Connect(function()
+	playClickSound()
+	SettingsMenu.Visible = not SettingsMenu.Visible
+end)
+
+LogBtn.MouseButton1Click:Connect(function()
+	playClickSound()
+	SettingsMenu.Visible = false
+	TrackerFrame.Visible = not TrackerFrame.Visible
+end)
+
+AntiFlingBtn.MouseButton1Click:Connect(function()
+	playClickSound()
+	SettingsMenu.Visible = false
+	FlingFrame.Visible = not FlingFrame.Visible
+end)
+
+AntiHubBtn.MouseButton1Click:Connect(function()
+	playClickSound()
+	SettingsMenu.Visible = false
+	AntiHubFrame.Visible = not AntiHubFrame.Visible
+end)
+
+FpsBtn.MouseButton1Click:Connect(function()
+	playClickSound()
+	SettingsMenu.Visible = false
+	runWalkFpsBoost()
+end)
+
+CloseTrackerBtn.MouseButton1Click:Connect(function()
+	playClickSound()
+	TrackerFrame.Visible = false
+end)
+
+DeleteBtn.MouseButton1Click:Connect(function()
+	stopAntiFling()
+	for _, entry in ipairs(hubButtonsData) do
+		entry.module.running = false
+		if entry.module.stop then
+			entry.module:stop()
+		end
+	end
+	ScreenGui:Destroy()
+end)
+
+local playersData = {}
+local trackedPlayers = {}
+
+local function ensurePlayerEntry(plr)
+	if not playersData[plr.UserId] then
+		playersData[plr.UserId] = { Name = plr.Name, Entered = 0, Exited = 0, TotalTime = 0, JoinTime = tick() }
+	end
+end
+
+local function createPlayerCard(targetPlr)
+	if trackedPlayers[targetPlr.UserId] then
+		return
+	end
+	ensurePlayerEntry(targetPlr)
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.new(1, 0, 0, 58)
+	card.BackgroundColor3 = Color3.fromRGB(60, 0, 90)
+	card.BorderSizePixel = 0
+	card.Parent = ScrollFrame
+	card.ZIndex = 22
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
+
+	local nameLbl = Instance.new("TextLabel")
+	nameLbl.Position = UDim2.new(0, 12, 0, 5)
+	nameLbl.Size = UDim2.new(0.65, 0, 0, 18)
+	nameLbl.BackgroundTransparency = 1
+	nameLbl.Text = targetPlr.Name
+	nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+	nameLbl.Font = Enum.Font.SourceSansBold
+	nameLbl.TextSize = 14
+	nameLbl.Parent = card
+	nameLbl.ZIndex = 23
+
+	local infoLbl = Instance.new("TextLabel")
+	infoLbl.Name = "InfoLabel"
+	infoLbl.Position = UDim2.new(0, 12, 0, 28)
+	infoLbl.Size = UDim2.new(0.7, 0, 0, 20)
+	infoLbl.BackgroundTransparency = 1
+	infoLbl.Text = "دخول: 0 | خروج: 0 | مدة: 00:00:00"
+	infoLbl.TextColor3 = Color3.fromRGB(215, 180, 255)
+	infoLbl.TextXAlignment = Enum.TextXAlignment.Left
+	infoLbl.Font = Enum.Font.SourceSans
+	infoLbl.TextSize = 12
+	infoLbl.Parent = card
+	infoLbl.ZIndex = 23
+
+	trackedPlayers[targetPlr.UserId] = card
+end
+
+TrackStartBtn.MouseButton1Click:Connect(function()
+	local search = NameInput.Text:lower()
+	if search == "" then
+		return
+	end
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr.Name:lower():find(search, 1, true) or plr.DisplayName:lower():find(search, 1, true) then
+			createPlayerCard(plr)
+			break
+		end
+	end
+end)
+
+Players.PlayerAdded:Connect(function(plr)
+	if not playersData[plr.UserId] then
+		playersData[plr.UserId] = { Name = plr.Name, Entered = 0, Exited = 0, TotalTime = 0, JoinTime = tick() }
+	else
+		playersData[plr.UserId].Entered += 1
+		playersData[plr.UserId].JoinTime = tick()
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(plr)
+	local data = playersData[plr.UserId]
+	if data and data.JoinTime then
+		data.Exited += 1
+		data.TotalTime += tick() - data.JoinTime
+		data.JoinTime = nil
+	end
+end)
+
+for _, plr in ipairs(Players:GetPlayers()) do
+	ensurePlayerEntry(plr)
+end
+
+--------------------------------------------------
+-- Map Session Timer & Anti-Idle
 --------------------------------------------------
 
 local sessionKey = "WALK_MAP_JOIN_" .. tostring(game.JobId) .. "_" .. tostring(player.UserId)
 
 local function getMapJoinTime()
-    if type(shared) == "table" and type(shared[sessionKey]) == "number" then
-        return shared[sessionKey]
-    end
-
-    local now = os.clock()
-    local serverTime = 0
-    pcall(function()
-        serverTime = workspace:GetServerTimeNow()
-    end)
-
-    local joinReference = now
-    if serverTime and serverTime > 0 then
-        local distributed = workspace.DistributedGameTime
-        if type(distributed) == "number" and distributed > 0 then
-            joinReference = now - math.min(distributed, now)
-        end
-    end
-
-    if type(shared) == "table" then
-        shared[sessionKey] = joinReference
-    end
-
-    return joinReference
+	if type(shared) == "table" and type(shared[sessionKey]) == "number" then
+		return shared[sessionKey]
+	end
+	local now = os.clock()
+	local joinReference = now
+	local distributed = WS.DistributedGameTime
+	if type(distributed) == "number" and distributed > 0 then
+		joinReference = now - math.min(distributed, now)
+	end
+	if type(shared) == "table" then
+		shared[sessionKey] = joinReference
+	end
+	return joinReference
 end
 
 local mapStartTime = getMapJoinTime()
 
 RunService.RenderStepped:Connect(function()
-    if not ScreenGui.Parent then
-        return
-    end
+	if not ScreenGui.Parent then
+		return
+	end
+	local elapsed = math.max(0, os.clock() - mapStartTime)
+	local days = math.floor(elapsed / 86400)
+	local hours = math.floor((elapsed % 86400) / 3600)
+	local minutes = math.floor((elapsed % 3600) / 60)
+	local seconds = math.floor(elapsed % 60)
 
-    local elapsed = math.max(0, os.clock() - mapStartTime)
-    local days = math.floor(elapsed / 86400)
-    local hours = math.floor((elapsed % 86400) / 3600)
-    local minutes = math.floor((elapsed % 3600) / 60)
-    local seconds = math.floor(elapsed % 60)
+	TimerLabel.Text = string.format("%03d:%02d:%02d", hours + (days * 24), minutes, seconds)
+	DayLabel.Text = "day : " .. tostring(days)
 
-    TimerLabel.Text = string.format("%03d:%02d:%02d", hours + (days * 24), minutes, seconds)
-    DayLabel.Text = "day : " .. tostring(days)
+	for userId, card in pairs(trackedPlayers) do
+		if card and card.Parent then
+			local data = playersData[userId]
+			local infoLbl = card:FindFirstChild("InfoLabel")
+			if data and infoLbl then
+				local currentTime = data.JoinTime and (tick() - data.JoinTime) or 0
+				local totalTime = formatTime(data.TotalTime + currentTime)
+				infoLbl.Text = string.format("دخول: %d | خروج: %d | مدة: %s", data.Entered, data.Exited, totalTime)
+			end
+		end
+	end
 end)
 
 player.Idled:Connect(function()
-    VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
-    task.wait(1)
-    VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+	VirtualUser:Button2Down(Vector2.new(0, 0), WS.CurrentCamera.CFrame)
+	task.wait(1)
+	VirtualUser:Button2Up(Vector2.new(0, 0), WS.CurrentCamera.CFrame)
 end)
 
 --------------------------------------------------
--- Device Detection & Discord Webhook Logger (WALK Users Only)
+-- Device Detection & Discord Webhook Logger
 --------------------------------------------------
 
 local function getDevicePlatform()
-    if GuiService:IsTenFootInterface() then
-        return "Console"
-    end
-    if UserInputService.VREnabled then
-        return "VR"
-    end
-
-    local isTouch = UserInputService.TouchEnabled
-    local hasKeyboard = UserInputService.KeyboardEnabled
-    local hasMouse = UserInputService.MouseEnabled
-
-    if hasKeyboard and hasMouse then
-        return "PC"
-    end
-    if isTouch and not hasKeyboard then
-        return "Android / iOS (Mobile)"
-    end
-    return "PC"
+	if GuiService:IsTenFootInterface() then
+		return "Console"
+	end
+	if UserInputService.VREnabled then
+		return "VR"
+	end
+	if UserInputService.KeyboardEnabled and UserInputService.MouseEnabled then
+		return "PC"
+	end
+	if UserInputService.TouchEnabled then
+		return "Android / iOS (Mobile)"
+	end
+	return "PC"
 end
 
 local function getHttpRequest()
-    if type(request) == "function" then
-        return request
-    end
-    if type(http_request) == "function" then
-        return http_request
-    end
-    if syn and type(syn.request) == "function" then
-        return syn.request
-    end
-    if http and type(http.request) == "function" then
-        return http.request
-    end
-    return nil
+	if type(request) == "function" then
+		return request
+	end
+	if type(http_request) == "function" then
+		return http_request
+	end
+	if syn and type(syn.request) == "function" then
+		return syn.request
+	end
+	if http and type(http.request) == "function" then
+		return http.request
+	end
+	return nil
 end
 
 local function sendWalkExecutionLog(plr)
-    if isOwner and not WALK_CONFIG.LogOwner then
-        return
-    end
-
-    local req = getHttpRequest()
-    if not req then
-        return
-    end
-
-    local placeName = "Unknown Place"
-    pcall(function()
-        local info = MarketplaceService:GetProductInfoAsync(game.PlaceId)
-        if info and info.Name then
-            placeName = info.Name
-        end
-    end)
-
-    local payload = {
-        username = "WALK Logger",
-        embeds = {
-            {
-                title = "WALK Script Executed",
-                color = isOwner and 16766720 or 14423572,
-                fields = {
-                    { name = "Display Name", value = plr.DisplayName, inline = true },
-                    { name = "Username", value = "@" .. plr.Name, inline = true },
-                    { name = "UserId", value = tostring(plr.UserId), inline = true },
-                    { name = "Device", value = getDevicePlatform(), inline = true },
-                    { name = "Time (UTC)", value = os.date("!%Y-%m-%d %H:%M:%S"), inline = true },
-                    { name = "Place Name", value = placeName, inline = false },
-                    { name = "Server JobId", value = tostring(game.JobId), inline = false },
-                },
-            },
-        },
-    }
-
-    pcall(function()
-        req({
-            Url = WALK_CONFIG.WebhookUrl,
-            Method = "POST",
-            Headers = {
-                ["Content-Type"] = "application/json",
-            },
-            Body = HttpService:JSONEncode(payload),
-        })
-    end)
+	if isOwner and not WALK_CONFIG.LogOwner then
+		return
+	end
+	local req = getHttpRequest()
+	if not req then
+		return
+	end
+	local placeName = "Unknown Place"
+	pcall(function()
+		local info = MarketplaceService:GetProductInfoAsync(game.PlaceId)
+		if info and info.Name then
+			placeName = info.Name
+		end
+	end)
+	local payload = {
+		username = "WALK Logger",
+		embeds = {
+			{
+				title = "WALK Script Executed",
+				color = isOwner and 16766720 or 14423572,
+				fields = {
+					{ name = "Display Name", value = plr.DisplayName, inline = true },
+					{ name = "Username", value = "@" .. plr.Name, inline = true },
+					{ name = "UserId", value = tostring(plr.UserId), inline = true },
+					{ name = "Device", value = getDevicePlatform(), inline = true },
+					{ name = "Time (UTC)", value = os.date("!%Y-%m-%d %H:%M:%S"), inline = true },
+					{ name = "Place Name", value = placeName, inline = false },
+					{ name = "Server JobId", value = tostring(game.JobId), inline = false },
+				},
+			},
+		},
+	}
+	pcall(function()
+		req({
+			Url = WALK_CONFIG.WebhookUrl,
+			Method = "POST",
+			Headers = { ["Content-Type"] = "application/json" },
+			Body = HttpService:JSONEncode(payload),
+		})
+	end)
 end
 
 task.spawn(function()
-    sendWalkExecutionLog(player)
+	sendWalkExecutionLog(player)
 end)
 
 --------------------------------------------------
--- GitHub Remote Commands (WALK Users Only)
+-- GitHub Remote Commands
 --------------------------------------------------
 
 local function isIdInList(list, userId)
-    if type(list) ~= "table" then
-        return false
-    end
-    for _, id in ipairs(list) do
-        if tonumber(id) == userId then
-            return true
-        end
-    end
-    return false
+	if type(list) ~= "table" then
+		return false
+	end
+	for _, id in ipairs(list) do
+		if tonumber(id) == userId then
+			return true
+		end
+	end
+	return false
 end
 
 local function applyGitHubCommands()
-    local ok, raw = pcall(function()
-        return game:HttpGet(WALK_CONFIG.CommandsUrl)
-    end)
-    if not ok or type(raw) ~= "string" then
-        return
-    end
+	local ok, raw = pcall(function()
+		return game:HttpGet(WALK_CONFIG.CommandsUrl)
+	end)
+	if not ok or type(raw) ~= "string" then
+		return
+	end
+	local decodedOk, data = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	if not decodedOk or type(data) ~= "table" then
+		return
+	end
 
-    local decodedOk, data = pcall(function()
-        return HttpService:JSONDecode(raw)
-    end)
-    if not decodedOk or type(data) ~= "table" then
-        return
-    end
-
-    if type(data.bannerText) == "string" and data.bannerText ~= "" then
-        StatusLabel.Text = data.bannerText
-    end
-
-    if type(data.hideUi) == "boolean" then
-        MainFrame.Visible = not data.hideUi
-    end
-
-    if data.resetTimer == true then
-        mapStartTime = os.clock()
-        if type(shared) == "table" then
-            shared[sessionKey] = mapStartTime
-        end
-    end
-
-    if isOwner then
-        return
-    end
-
-    if isIdInList(data.bannedIds, player.UserId) then
-        if ScreenGui and ScreenGui.Parent then
-            ScreenGui:Destroy()
-        end
-        player:Kick(tostring(data.kickMessage or "تم طردك من سكربت WALK."))
-        return
-    end
-
-    if data.destroyScript == true then
-        if ScreenGui and ScreenGui.Parent then
-            ScreenGui:Destroy()
-        end
-        return
-    end
-
-    if data.maintenance == true then
-        if ScreenGui and ScreenGui.Parent then
-            ScreenGui:Destroy()
-        end
-        player:Kick(tostring(data.kickMessage or "WALK Hub متوقف للصيانة حالياً."))
-        return
-    end
+	if type(data.bannerText) == "string" and data.bannerText ~= "" then
+		StatusLabel.Text = data.bannerText
+	end
+	if type(data.hideUi) == "boolean" then
+		MainFrame.Visible = not data.hideUi
+	end
+	if data.resetTimer == true then
+		mapStartTime = os.clock()
+		if type(shared) == "table" then
+			shared[sessionKey] = mapStartTime
+		end
+	end
+	if isOwner then
+		return
+	end
+	if isIdInList(data.bannedIds, player.UserId) or data.maintenance == true then
+		stopAntiFling()
+		if ScreenGui and ScreenGui.Parent then
+			ScreenGui:Destroy()
+		end
+		player:Kick(tostring(data.kickMessage or "تم إيقاف الوصول لسكربت WALK."))
+		return
+	end
+	if data.destroyScript == true then
+		stopAntiFling()
+		if ScreenGui and ScreenGui.Parent then
+			ScreenGui:Destroy()
+		end
+	end
 end
 
 task.spawn(function()
-    while ScreenGui.Parent do
-        applyGitHubCommands()
-        task.wait(WALK_CONFIG.PollInterval)
-    end
+	while ScreenGui.Parent do
+		applyGitHubCommands()
+		task.wait(WALK_CONFIG.PollInterval)
+	end
 end)
