@@ -1,505 +1,433 @@
--- ══════════════════════════════════════════════════════════════
---  👑 XK ANTI-AFK PRO
---  🛡️ Built by ALPHA XK · 6767
---  ✅ 7 Layers · UI toggles · Auto-Restart on reset
---  ✅ RemoteEvent AFK hooks · Auto-Rejoin · Human-like
--- ══════════════════════════════════════════════════════════════
-
 local Players = game:GetService("Players")
-local VirtualUser = game:GetService("VirtualUser")
-local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
-local TeleportService = game:GetService("TeleportService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
+local VirtualUser = game:GetService("VirtualUser")
+local HttpService = game:GetService("HttpService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 
 local player = Players.LocalPlayer
-local placeId = game.PlaceId
-local jobId = game.JobId
-
--- ═══════════════ State ═══════════════
-if not _G._XKAntiAFK then
-    _G._XKAntiAFK = {
-        enabled = true,
-        layers = {
-            idled = true,
-            heartbeat = true,
-            camera = true,
-            keys = true,
-            velocity = true,
-            remoteHook = true,
-            autoRejoin = true,
-        },
-        stats = {
-            idledCount = 0,
-            heartbeatCount = 0,
-            cameraCount = 0,
-            keysCount = 0,
-            velocityCount = 0,
-            remoteCount = 0,
-            rejoins = 0,
-            lastAction = tick(),
-        },
-    }
-end
-local S = _G._XKAntiAFK
-
--- ═══════════════ Helpers ═══════════════
-local function randBetween(min, max)
-    return min + math.random() * (max - min)
+if not player then
+    return
 end
 
-local function humanClick()
-    local cam = workspace.CurrentCamera
-    if not cam then return end
-    local vp = cam.ViewportSize
-    if vp.X < 10 or vp.Y < 10 then return end
-    local x = math.random(math.floor(vp.X * 0.3), math.floor(vp.X * 0.7))
-    local y = math.random(math.floor(vp.Y * 0.3), math.floor(vp.Y * 0.7))
-    pcall(function()
-        VirtualUser:CaptureController()
-        VirtualUser:ClickButton2(Vector2.new(x, y))
-    end)
-    pcall(function()
-        VirtualUser:Button2Down(Vector2.new(x, y), cam.CFrame)
-        task.wait(randBetween(0.05, 0.15))
-        VirtualUser:Button2Up(Vector2.new(x, y), cam.CFrame)
-    end)
-end
-
-local function markAction()
-    S.stats.lastAction = tick()
-end
-
--- ═══════════════ Layer 1: Idled ═══════════════
-player.Idled:Connect(function()
-    if not S.enabled or not S.layers.idled then return end
-
-    S.stats.idledCount = S.stats.idledCount + 1
-
-    pcall(function()
-        VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
-        task.wait(randBetween(0.4, 0.8))
-        VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
-    end)
-
-    pcall(function()
-        VirtualUser:CaptureController()
-        VirtualUser:ClickButton2(Vector2.new(0, 0))
-    end)
-
-    pcall(function()
-        VirtualUser:Button1Down(Vector2.new(0.5, 0.5), workspace.CurrentCamera.CFrame)
-        task.wait(0.3)
-        VirtualUser:Button1Up(Vector2.new(0.5, 0.5), workspace.CurrentCamera.CFrame)
-    end)
-
-    markAction()
-end)
-
--- ═══════════════ Layer 2: Heartbeat ═══════════════
-task.spawn(function()
-    while true do
-        task.wait(randBetween(45, 75))
-        if S.enabled and S.layers.heartbeat then
-            if tick() - S.stats.lastAction > 40 then
-                humanClick()
-                S.stats.heartbeatCount = S.stats.heartbeatCount + 1
-                markAction()
-            end
-        end
-    end
-end)
-
--- ═══════════════ Layer 3: Camera nudge ═══════════════
-task.spawn(function()
-    while true do
-        task.wait(randBetween(240, 360))
-        if S.enabled and S.layers.camera then
-            local cam = workspace.CurrentCamera
-            if cam then
-                pcall(function()
-                    local orig = cam.CFrame
-                    local yaw = math.rad(randBetween(-15, 15))
-                    local pitch = math.rad(randBetween(-5, 5))
-                    cam.CFrame = orig * CFrame.Angles(pitch, yaw, 0)
-                    task.wait(0.1)
-                    cam.CFrame = orig
-                end)
-                S.stats.cameraCount = S.stats.cameraCount + 1
-                markAction()
-            end
-        end
-    end
-end)
-
--- ═══════════════ Layer 4: Virtual keys ═══════════════
-task.spawn(function()
-    while true do
-        task.wait(randBetween(90, 150))
-        if S.enabled and S.layers.keys then
-            pcall(function()
-                if VirtualUser and VirtualUser.SendKeyEvent then
-                    local keys = {"W", "A", "S", "D"}
-                    local k = keys[math.random(1, #keys)]
-                    VirtualUser:SendKeyEvent(true, k, false, 0)
-                    task.wait(randBetween(0.05, 0.15))
-                    VirtualUser:SendKeyEvent(false, k, false, 0)
-                end
-            end)
-
-            pcall(humanClick)
-
-            S.stats.keysCount = S.stats.keysCount + 1
-            markAction()
-        end
-    end
-end)
-
--- ═══════════════ Layer 5: Velocity nudge ═══════════════
-task.spawn(function()
-    while true do
-        task.wait(randBetween(180, 300))
-        if S.enabled and S.layers.velocity then
-            local char = player.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if hrp and hum and hum.Health > 0 then
-                pcall(function()
-                    local old = hrp.AssemblyLinearVelocity
-                    hrp.AssemblyLinearVelocity = Vector3.new(0.05, 0, 0.05)
-                    task.wait(0.05)
-                    hrp.AssemblyLinearVelocity = old
-                end)
-                S.stats.velocityCount = S.stats.velocityCount + 1
-                markAction()
-            end
-        end
-    end
-end)
-
--- ═══════════════ Layer 6: RemoteEvent hooks ═══════════════
-local hookedRemotes = {}
-
-local function hookRemotes()
-    for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
-        if obj:IsA("RemoteEvent") then
-            local n = obj.Name:lower()
-            if n:find("afk") or n:find("idle") or n:find("timeout") or n:find("presence") then
-                if not hookedRemotes[obj] then
-                    hookedRemotes[obj] = true
-                    pcall(function()
-                        local old = obj.FireServer
-                        obj.FireServer = function(self, ...)
-                            if S.enabled and S.layers.remoteHook then
-                                S.stats.remoteCount = S.stats.remoteCount + 1
-                                markAction()
-                            end
-                            return old(self, ...)
-                        end
-                    end)
-                end
-            end
-        end
-    end
-end
-
-hookRemotes()
-ReplicatedStorage.DescendantAdded:Connect(function(obj)
-    if obj:IsA("RemoteEvent") then
-        local n = obj.Name:lower()
-        if n:find("afk") or n:find("idle") or n:find("timeout") or n:find("presence") then
-            task.wait(0.1)
-            hookRemotes()
-        end
-    end
-end)
-
--- ═══════════════ Layer 7: Auto-Rejoin ═══════════════
-local isTeleporting = false
-
-player.OnTeleport:Connect(function(state)
-    if not S.enabled or not S.layers.autoRejoin then return end
-    if state == Enum.TeleportState.Started then
-        isTeleporting = true
-    end
-end)
-
-task.spawn(function()
-    while true do
-        task.wait(5)
-        if S.enabled and S.layers.autoRejoin and isTeleporting then
-            if jobId ~= "" then
-                S.stats.rejoins = S.stats.rejoins + 1
-                pcall(function()
-                    TeleportService:TeleportToPlaceInstance(placeId, jobId, player)
-                end)
-                isTeleporting = false
-            end
-        end
-    end
-end)
-
--- ═══════════════ UI ═══════════════
-if CoreGui:FindFirstChild("XKAntiAFKPro") then
-    CoreGui.XKAntiAFKPro:Destroy()
-end
-
-local sg = Instance.new("ScreenGui")
-sg.Name = "XKAntiAFKPro"
-sg.ResetOnSpawn = false
-sg.IgnoreGuiInset = true
-sg.DisplayOrder = 100
-sg.Parent = CoreGui
-
-local floatBtn = Instance.new("TextButton", sg)
-floatBtn.Size = UDim2.fromOffset(48, 48)
-floatBtn.Position = UDim2.new(0, 12, 0.25, 0)
-floatBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-floatBtn.BorderSizePixel = 0
-floatBtn.Text = "⚡"
-floatBtn.TextColor3 = Color3.fromRGB(230, 181, 74)
-floatBtn.TextSize = 22
-floatBtn.Font = Enum.Font.GothamBold
-floatBtn.AutoButtonColor = false
-Instance.new("UICorner", floatBtn).CornerRadius = UDim.new(1, 0)
-local fs = Instance.new("UIStroke", floatBtn)
-fs.Color = Color3.fromRGB(230, 181, 74)
-fs.Thickness = 2
-
-local panel = Instance.new("Frame", sg)
-panel.Size = UDim2.fromOffset(320, 430)
-panel.Position = UDim2.new(0.5, -160, 0.5, -215)
-panel.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-panel.BorderSizePixel = 0
-panel.Visible = false
-panel.Active = true
-panel.Draggable = true
-Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 12)
-local ps = Instance.new("UIStroke", panel)
-ps.Color = Color3.fromRGB(230, 181, 74)
-ps.Thickness = 2
-ps.Transparency = 0.4
-
-local hdr = Instance.new("Frame", panel)
-hdr.Size = UDim2.new(1, 0, 0, 44)
-hdr.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-hdr.BorderSizePixel = 0
-Instance.new("UICorner", hdr).CornerRadius = UDim.new(0, 12)
-
-local hdrTitle = Instance.new("TextLabel", hdr)
-hdrTitle.Size = UDim2.new(1, -60, 1, 0)
-hdrTitle.Position = UDim2.fromOffset(14, 0)
-hdrTitle.BackgroundTransparency = 1
-hdrTitle.Text = "⚡ XK ANTI-AFK PRO"
-hdrTitle.TextColor3 = Color3.fromRGB(230, 181, 74)
-hdrTitle.Font = Enum.Font.GothamBlack
-hdrTitle.TextSize = 14
-hdrTitle.TextXAlignment = Enum.TextXAlignment.Left
-
-local closeBtn = Instance.new("TextButton", hdr)
-closeBtn.Size = UDim2.fromOffset(32, 32)
-closeBtn.Position = UDim2.new(1, -38, 0, 6)
-closeBtn.BackgroundColor3 = Color3.fromRGB(229, 72, 77)
-closeBtn.BorderSizePixel = 0
-closeBtn.Text = "✕"
-closeBtn.TextColor3 = Color3.new(1, 1, 1)
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.TextSize = 14
-Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
-
-local masterFrame = Instance.new("Frame", panel)
-masterFrame.Size = UDim2.new(1, -20, 0, 44)
-masterFrame.Position = UDim2.fromOffset(10, 52)
-masterFrame.BackgroundColor3 = Color3.fromRGB(30, 40, 30)
-masterFrame.BorderSizePixel = 0
-Instance.new("UICorner", masterFrame).CornerRadius = UDim.new(0, 8)
-
-local masterLbl = Instance.new("TextLabel", masterFrame)
-masterLbl.Size = UDim2.new(1, -70, 1, 0)
-masterLbl.Position = UDim2.fromOffset(14, 0)
-masterLbl.BackgroundTransparency = 1
-masterLbl.Text = "🟢 MASTER: ON"
-masterLbl.TextColor3 = Color3.fromRGB(63, 185, 80)
-masterLbl.Font = Enum.Font.GothamBold
-masterLbl.TextSize = 13
-masterLbl.TextXAlignment = Enum.TextXAlignment.Left
-
-local masterBtn = Instance.new("TextButton", masterFrame)
-masterBtn.Size = UDim2.fromOffset(50, 30)
-masterBtn.Position = UDim2.new(1, -58, 0, 7)
-masterBtn.BackgroundColor3 = Color3.fromRGB(63, 185, 80)
-masterBtn.BorderSizePixel = 0
-masterBtn.Text = "ON"
-masterBtn.TextColor3 = Color3.new(1, 1, 1)
-masterBtn.Font = Enum.Font.GothamBold
-masterBtn.TextSize = 11
-Instance.new("UICorner", masterBtn).CornerRadius = UDim.new(0, 6)
-
-local scroll = Instance.new("ScrollingFrame", panel)
-scroll.Size = UDim2.new(1, -20, 1, -210)
-scroll.Position = UDim2.fromOffset(10, 104)
-scroll.BackgroundTransparency = 1
-scroll.BorderSizePixel = 0
-scroll.ScrollBarThickness = 3
-scroll.ScrollBarImageColor3 = Color3.fromRGB(230, 181, 74)
-scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-
-local layout = Instance.new("UIListLayout", scroll)
-layout.Padding = UDim.new(0, 5)
-layout.SortOrder = Enum.SortOrder.LayoutOrder
-
-local layers = {
-    { key = "idled",      name = "1 · Idled Event",       desc = "التقاط الأحداث",     stat = "idledCount" },
-    { key = "heartbeat",  name = "2 · Heartbeat (60s)",    desc = "نبضة كل دقيقة",      stat = "heartbeatCount" },
-    { key = "camera",     name = "3 · Camera Nudge (5m)",  desc = "تحريك الكاميرا",     stat = "cameraCount" },
-    { key = "keys",       name = "4 · Virtual Keys (2m)",  desc = "ضغطات كيبورد",       stat = "keysCount" },
-    { key = "velocity",   name = "5 · Velocity Nudge",     desc = "حركة طفيفة",         stat = "velocityCount" },
-    { key = "remoteHook", name = "6 · RemoteEvent Hook",   desc = "اعتراض AFK Remotes", stat = "remoteCount" },
-    { key = "autoRejoin", name = "7 · Auto-Rejoin",        desc = "عودة بعد الطرد",     stat = "rejoins" },
+local WALK_CONFIG = {
+    HubName = "WALK",
+    Title = "WALK : AFK",
+    GuiName = "WalkAFKGui",
+    OwnerName = "جعفر",
+    OwnerUser = "Walker_20085",
+    OwnerId = 11478052594,
+    CommandsUrl = "https://raw.githubusercontent.com/Walker20085/Walker-bans/refs/heads/main/walk_commands.json",
+    WebhookUrl = "https://discord.com/api/webhooks/1584180318687203489/VnNm8QiyJ6kfl6Sr0WJxAWbuA4tfuvxmTxJ_-nhIcTUv5F9hqeff0dGEo9c9mkC0LHKV",
+    PollInterval = 15, -- ثواني بين كل فحص لأوامر GitHub
+    LogOwner = true,   -- غيّرها إلى false إذا ما تريد يوصلك إشعار لما أنت تشغّل السكربت
 }
 
-local layerLabels = {}
-
-for i, L in ipairs(layers) do
-    local row = Instance.new("Frame", scroll)
-    row.Size = UDim2.new(1, -6, 0, 52)
-    row.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-    row.BorderSizePixel = 0
-    row.LayoutOrder = i
-    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
-
-    local nameLbl = Instance.new("TextLabel", row)
-    nameLbl.Size = UDim2.new(1, -60, 0, 22)
-    nameLbl.Position = UDim2.fromOffset(10, 4)
-    nameLbl.BackgroundTransparency = 1
-    nameLbl.Text = L.name
-    nameLbl.TextColor3 = Color3.fromRGB(230, 237, 243)
-    nameLbl.Font = Enum.Font.GothamBold
-    nameLbl.TextSize = 11
-    nameLbl.TextXAlignment = Enum.TextXAlignment.Left
-
-    local descLbl = Instance.new("TextLabel", row)
-    descLbl.Size = UDim2.new(1, -60, 0, 16)
-    descLbl.Position = UDim2.fromOffset(10, 26)
-    descLbl.BackgroundTransparency = 1
-    descLbl.Text = L.desc
-    descLbl.TextColor3 = Color3.fromRGB(120, 130, 145)
-    descLbl.Font = Enum.Font.Gotham
-    descLbl.TextSize = 9
-    descLbl.TextXAlignment = Enum.TextXAlignment.Left
-
-    local toggle = Instance.new("TextButton", row)
-    toggle.Size = UDim2.fromOffset(44, 26)
-    toggle.Position = UDim2.new(1, -50, 0.5, -13)
-    toggle.BorderSizePixel = 0
-    toggle.Text = S.layers[L.key] and "ON" or "OFF"
-    toggle.TextColor3 = Color3.new(1, 1, 1)
-    toggle.Font = Enum.Font.GothamBold
-    toggle.TextSize = 10
-    toggle.BackgroundColor3 = S.layers[L.key] and Color3.fromRGB(63, 185, 80) or Color3.fromRGB(70, 70, 80)
-    Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 6)
-
-    toggle.MouseButton1Click:Connect(function()
-        S.layers[L.key] = not S.layers[L.key]
-        toggle.Text = S.layers[L.key] and "ON" or "OFF"
-        toggle.BackgroundColor3 = S.layers[L.key] and Color3.fromRGB(63, 185, 80) or Color3.fromRGB(70, 70, 80)
-    end)
-
-    layerLabels[L.key] = { row = row, toggle = toggle, statKey = L.stat, nameLbl = nameLbl }
-end
-
-local function updateMaster()
-    if S.enabled then
-        masterLbl.Text = "🟢 MASTER: ON"
-        masterLbl.TextColor3 = Color3.fromRGB(63, 185, 80)
-        masterBtn.Text = "ON"
-        masterBtn.BackgroundColor3 = Color3.fromRGB(63, 185, 80)
-        masterFrame.BackgroundColor3 = Color3.fromRGB(30, 40, 30)
-    else
-        masterLbl.Text = "🔴 MASTER: OFF"
-        masterLbl.TextColor3 = Color3.fromRGB(229, 72, 77)
-        masterBtn.Text = "OFF"
-        masterBtn.BackgroundColor3 = Color3.fromRGB(229, 72, 77)
-        masterFrame.BackgroundColor3 = Color3.fromRGB(40, 30, 30)
+local function isWalkOwner(plr)
+    if not plr then
+        return false
     end
+    return plr.UserId == WALK_CONFIG.OwnerId or plr.Name == WALK_CONFIG.OwnerUser
 end
 
-masterBtn.MouseButton1Click:Connect(function()
-    S.enabled = not S.enabled
-    updateMaster()
-end)
-updateMaster()
+local isOwner = isWalkOwner(player)
 
-local statsFrame = Instance.new("Frame", panel)
-statsFrame.Size = UDim2.new(1, -20, 0, 84)
-statsFrame.Position = UDim2.new(0, 10, 1, -94)
-statsFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-statsFrame.BorderSizePixel = 0
-Instance.new("UICorner", statsFrame).CornerRadius = UDim.new(0, 8)
+local function getGuiParent()
+    if gethui then
+        return gethui()
+    end
+    return CoreGui
+end
 
-local statsTitle = Instance.new("TextLabel", statsFrame)
-statsTitle.Size = UDim2.new(1, -20, 0, 18)
-statsTitle.Position = UDim2.fromOffset(10, 4)
-statsTitle.BackgroundTransparency = 1
-statsTitle.Text = "📊 إحصائيات"
-statsTitle.TextColor3 = Color3.fromRGB(230, 181, 74)
-statsTitle.Font = Enum.Font.GothamBold
-statsTitle.TextSize = 10
-statsTitle.TextXAlignment = Enum.TextXAlignment.Left
+local guiParent = getGuiParent()
 
-local statsLbl = Instance.new("TextLabel", statsFrame)
-statsLbl.Size = UDim2.new(1, -20, 0, 58)
-statsLbl.Position = UDim2.fromOffset(10, 22)
-statsLbl.BackgroundTransparency = 1
-statsLbl.Text = ""
-statsLbl.TextColor3 = Color3.fromRGB(180, 190, 205)
-statsLbl.Font = Enum.Font.Code
-statsLbl.TextSize = 9
-statsLbl.TextXAlignment = Enum.TextXAlignment.Left
-statsLbl.TextYAlignment = Enum.TextYAlignment.Top
+if guiParent:FindFirstChild(WALK_CONFIG.GuiName) then
+    guiParent[WALK_CONFIG.GuiName]:Destroy()
+end
 
-floatBtn.MouseButton1Click:Connect(function()
-    panel.Visible = not panel.Visible
-end)
-closeBtn.MouseButton1Click:Connect(function()
-    panel.Visible = false
-end)
+--------------------------------------------------
+-- GUI Setup
+--------------------------------------------------
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = WALK_CONFIG.GuiName
+ScreenGui.Parent = guiParent
+ScreenGui.ResetOnSpawn = false
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+MainFrame.Position = UDim2.new(0.5, -135, 0.5, -135)
+MainFrame.Size = UDim2.new(0, 270, 0, 270)
+MainFrame.Active = true
+MainFrame.Draggable = true
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 12)
+UICorner.Parent = MainFrame
+
+local UIStroke = Instance.new("UIStroke")
+UIStroke.Parent = MainFrame
+UIStroke.Color = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(220, 20, 20)
+UIStroke.Thickness = 2.5
+
+local ParticleContainer = Instance.new("Folder")
+ParticleContainer.Name = "Particles"
+ParticleContainer.Parent = MainFrame
 
 task.spawn(function()
-    while true do
-        task.wait(0.5)
-        if panel.Visible then
-            local st = S.stats
-            statsLbl.Text = string.format(
-                "Idled: %d   Heartbeat: %d\nCamera: %d   Keys: %d\nVelocity: %d   Remote: %d\nRejoins: %d\nLast: %ds ago",
-                st.idledCount, st.heartbeatCount,
-                st.cameraCount, st.keysCount,
-                st.velocityCount, st.remoteCount,
-                st.rejoins, math.floor(tick() - st.lastAction)
-            )
-            for key, info in pairs(layerLabels) do
-                if S.layers[key] and S.enabled then
-                    info.nameLbl.TextColor3 = Color3.fromRGB(230, 237, 243)
-                else
-                    info.nameLbl.TextColor3 = Color3.fromRGB(90, 90, 100)
-                end
+    while ScreenGui.Parent do
+        local dot = Instance.new("Frame")
+        dot.Size = UDim2.new(0, math.random(4, 8), 0, math.random(4, 8))
+        dot.Position = UDim2.new(math.random(0, 95) / 100, 0, 0, -10)
+        dot.BackgroundColor3 = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(255, 30, 30)
+        dot.BorderSizePixel = 0
+        dot.Parent = ParticleContainer
+
+        local dotCorner = Instance.new("UICorner")
+        dotCorner.CornerRadius = UDim.new(1, 0)
+        dotCorner.Parent = dot
+
+        task.spawn(function()
+            local duration = math.random(3, 6)
+            local elapsed = 0
+            local startX = dot.Position.X.Scale
+
+            while elapsed < duration and dot.Parent do
+                elapsed = elapsed + RunService.RenderStepped:Wait()
+                local alpha = elapsed / duration
+                dot.Position = UDim2.new(startX + math.sin(alpha * 10) * 0.05, 0, alpha, 0)
             end
+
+            dot:Destroy()
+        end)
+
+        task.wait(0.3)
+    end
+end)
+
+local TopBar = Instance.new("Frame")
+TopBar.Parent = MainFrame
+TopBar.BackgroundTransparency = 1
+TopBar.Size = UDim2.new(1, 0, 0, 45)
+
+local PlayerImage = Instance.new("ImageLabel")
+PlayerImage.Parent = TopBar
+PlayerImage.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+PlayerImage.Position = UDim2.new(0, 10, 0, 8)
+PlayerImage.Size = UDim2.new(0, 30, 0, 30)
+pcall(function()
+    PlayerImage.Image = Players:GetUserThumbnailAsync(
+        player.UserId,
+        Enum.ThumbnailType.HeadShot,
+        Enum.ThumbnailSize.Size420x420
+    )
+end)
+
+local ImgCorner = Instance.new("UICorner")
+ImgCorner.CornerRadius = UDim.new(1, 0)
+ImgCorner.Parent = PlayerImage
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Parent = TopBar
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Position = UDim2.new(0, 48, 0, 6)
+TitleLabel.Size = UDim2.new(0, 175, 0, 20)
+TitleLabel.Font = Enum.Font.SourceSansBold
+TitleLabel.Text = WALK_CONFIG.Title
+TitleLabel.TextColor3 = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(255, 30, 30)
+TitleLabel.TextSize = 16
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local OwnerLabel = Instance.new("TextLabel")
+OwnerLabel.Parent = TopBar
+OwnerLabel.BackgroundTransparency = 1
+OwnerLabel.Position = UDim2.new(0, 48, 0, 24)
+OwnerLabel.Size = UDim2.new(0, 175, 0, 14)
+OwnerLabel.Font = Enum.Font.Gotham
+OwnerLabel.Text = isOwner and ("OWNER: " .. WALK_CONFIG.OwnerName) or ("By " .. WALK_CONFIG.OwnerName)
+OwnerLabel.TextColor3 = Color3.fromRGB(190, 190, 190)
+OwnerLabel.TextSize = 10
+OwnerLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local SettingsBtn = Instance.new("TextButton")
+SettingsBtn.Parent = TopBar
+SettingsBtn.BackgroundTransparency = 1
+SettingsBtn.Position = UDim2.new(1, -38, 0, 8)
+SettingsBtn.Size = UDim2.new(0, 30, 0, 30)
+SettingsBtn.Font = Enum.Font.SourceSansBold
+SettingsBtn.Text = "⚙"
+SettingsBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+SettingsBtn.TextSize = 22
+
+local SettingsMenu = Instance.new("Frame")
+SettingsMenu.Name = "SettingsMenu"
+SettingsMenu.Parent = MainFrame
+SettingsMenu.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+SettingsMenu.Position = UDim2.new(1, -110, 0, 45)
+SettingsMenu.Size = UDim2.new(0, 100, 0, 35)
+SettingsMenu.Visible = false
+
+local MenuCorner = Instance.new("UICorner")
+MenuCorner.CornerRadius = UDim.new(0, 6)
+MenuCorner.Parent = SettingsMenu
+
+local MenuStroke = Instance.new("UIStroke")
+MenuStroke.Parent = SettingsMenu
+MenuStroke.Color = Color3.fromRGB(150, 20, 20)
+
+local DeleteBtn = Instance.new("TextButton")
+DeleteBtn.Parent = SettingsMenu
+DeleteBtn.BackgroundTransparency = 1
+DeleteBtn.Size = UDim2.new(1, 0, 1, 0)
+DeleteBtn.Font = Enum.Font.SourceSansBold
+DeleteBtn.Text = "حذف السكربت"
+DeleteBtn.TextColor3 = Color3.fromRGB(255, 60, 60)
+DeleteBtn.TextSize = 14
+
+SettingsBtn.MouseButton1Click:Connect(function()
+    SettingsMenu.Visible = not SettingsMenu.Visible
+end)
+
+DeleteBtn.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+local Divider = Instance.new("Frame")
+Divider.Parent = MainFrame
+Divider.BackgroundColor3 = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(200, 20, 20)
+Divider.BorderSizePixel = 0
+Divider.Position = UDim2.new(0.05, 0, 0, 48)
+Divider.Size = UDim2.new(0.9, 0, 0, 2)
+
+local TimerLabel = Instance.new("TextLabel")
+TimerLabel.Parent = MainFrame
+TimerLabel.BackgroundTransparency = 1
+TimerLabel.Position = UDim2.new(0, 0, 0, 75)
+TimerLabel.Size = UDim2.new(1, 0, 0, 40)
+TimerLabel.Font = Enum.Font.GothamBold
+TimerLabel.Text = "000:00:00"
+TimerLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+TimerLabel.TextSize = 24
+
+local DayLabel = Instance.new("TextLabel")
+DayLabel.Parent = MainFrame
+DayLabel.BackgroundTransparency = 1
+DayLabel.Position = UDim2.new(0, 0, 0, 135)
+DayLabel.Size = UDim2.new(1, 0, 0, 30)
+DayLabel.Font = Enum.Font.GothamBold
+DayLabel.Text = "day : 0"
+DayLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+DayLabel.TextSize = 16
+
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Parent = MainFrame
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Position = UDim2.new(0, 0, 0, 200)
+StatusLabel.Size = UDim2.new(1, 0, 0, 30)
+StatusLabel.Font = Enum.Font.SourceSansBold
+StatusLabel.Text = "Anti-AFK: Active | " .. WALK_CONFIG.HubName
+StatusLabel.TextColor3 = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(255, 40, 40)
+StatusLabel.TextSize = 15
+
+--------------------------------------------------
+-- AFK Timer & Anti-Idle
+--------------------------------------------------
+
+local startTime = tick()
+
+RunService.RenderStepped:Connect(function()
+    if not ScreenGui.Parent then
+        return
+    end
+
+    local currentTime = tick() - startTime
+    local days = math.floor(currentTime / 86400)
+    local hours = math.floor((currentTime % 86400) / 3600)
+    local minutes = math.floor((currentTime % 3600) / 60)
+    local seconds = math.floor(currentTime % 60)
+
+    TimerLabel.Text = string.format("%03d:%02d:%02d", hours + (days * 24), minutes, seconds)
+    DayLabel.Text = "day : " .. tostring(days)
+end)
+
+player.Idled:Connect(function()
+    VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+    task.wait(1)
+    VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+end)
+
+--------------------------------------------------
+-- Device Detection & Discord Webhook Logger (WALK Users Only)
+--------------------------------------------------
+
+local function getDevicePlatform()
+    if GuiService:IsTenFootInterface() then
+        return "Console"
+    end
+    if UserInputService.VREnabled then
+        return "VR"
+    end
+
+    local isTouch = UserInputService.TouchEnabled
+    local hasKeyboard = UserInputService.KeyboardEnabled
+    local hasMouse = UserInputService.MouseEnabled
+
+    if hasKeyboard and hasMouse then
+        return "PC"
+    end
+    if isTouch and not hasKeyboard then
+        return "Android / iOS (Mobile)"
+    end
+    return "PC"
+end
+
+local function getHttpRequest()
+    if type(request) == "function" then
+        return request
+    end
+    if type(http_request) == "function" then
+        return http_request
+    end
+    if syn and type(syn.request) == "function" then
+        return syn.request
+    end
+    if http and type(http.request) == "function" then
+        return http.request
+    end
+    return nil
+end
+
+local function sendWalkExecutionLog(plr)
+    if isOwner and not WALK_CONFIG.LogOwner then
+        return
+    end
+
+    local req = getHttpRequest()
+    if not req then
+        return
+    end
+
+    local placeName = "Unknown Place"
+    pcall(function()
+        local info = MarketplaceService:GetProductInfoAsync(game.PlaceId)
+        if info and info.Name then
+            placeName = info.Name
+        end
+    end)
+
+    local payload = {
+        username = "WALK Logger",
+        embeds = {
+            {
+                title = "WALK Script Executed",
+                color = isOwner and 16766720 or 14423572,
+                fields = {
+                    { name = "Display Name", value = plr.DisplayName, inline = true },
+                    { name = "Username", value = "@" .. plr.Name, inline = true },
+                    { name = "UserId", value = tostring(plr.UserId), inline = true },
+                    { name = "Device", value = getDevicePlatform(), inline = true },
+                    { name = "Time (UTC)", value = os.date("!%Y-%m-%d %H:%M:%S"), inline = true },
+                    { name = "Place Name", value = placeName, inline = false },
+                    { name = "Server JobId", value = tostring(game.JobId), inline = false },
+                },
+            },
+        },
+    }
+
+    pcall(function()
+        req({
+            Url = WALK_CONFIG.WebhookUrl,
+            Method = "POST",
+            Headers = {
+                ["Content-Type"] = "application/json",
+            },
+            Body = HttpService:JSONEncode(payload),
+        })
+    end)
+end
+
+task.spawn(function()
+    sendWalkExecutionLog(player)
+end)
+
+--------------------------------------------------
+-- GitHub Remote Commands (WALK Users Only)
+--------------------------------------------------
+
+local function isIdInList(list, userId)
+    if type(list) ~= "table" then
+        return false
+    end
+    for _, id in ipairs(list) do
+        if tonumber(id) == userId then
+            return true
         end
     end
-end)
+    return false
+end
 
-player.CharacterAdded:Connect(function(char)
-    task.wait(1)
-    S.stats.lastAction = tick()
-    if S.enabled and S.layers.heartbeat then
-        pcall(humanClick)
+local function applyGitHubCommands()
+    local ok, raw = pcall(function()
+        return game:HttpGet(WALK_CONFIG.CommandsUrl)
+    end)
+    if not ok or type(raw) ~= "string" then
+        return
+    end
+
+    local decodedOk, data = pcall(function()
+        return HttpService:JSONDecode(raw)
+    end)
+    if not decodedOk or type(data) ~= "table" then
+        return
+    end
+
+    if type(data.bannerText) == "string" and data.bannerText ~= "" then
+        StatusLabel.Text = data.bannerText
+    end
+
+    if type(data.hideUi) == "boolean" then
+        MainFrame.Visible = not data.hideUi
+    end
+
+    if data.resetTimer == true then
+        startTime = tick()
+    end
+
+    if isOwner then
+        return
+    end
+
+    if isIdInList(data.bannedIds, player.UserId) then
+        if ScreenGui and ScreenGui.Parent then
+            ScreenGui:Destroy()
+        end
+        player:Kick(tostring(data.kickMessage or "تم طردك من سكربت WALK."))
+        return
+    end
+
+    if data.destroyScript == true then
+        if ScreenGui and ScreenGui.Parent then
+            ScreenGui:Destroy()
+        end
+        return
+    end
+
+    if data.maintenance == true then
+        if ScreenGui and ScreenGui.Parent then
+            ScreenGui:Destroy()
+        end
+        player:Kick(tostring(data.kickMessage or "WALK Hub متوقف للصيانة حالياً."))
+        return
+    end
+end
+
+task.spawn(function()
+    while ScreenGui.Parent do
+        applyGitHubCommands()
+        task.wait(WALK_CONFIG.PollInterval)
     end
 end)
-
-print("===========================================")
-print("👑 XK ANTI-AFK PRO — Built by ALPHA XK · 6767")
-print("✅ 7 layers · UI toggles · Auto-restart on reset")
-print("📱 اضغط الزر ⚡ لفتح الواجهة")
-print("===========================================")
