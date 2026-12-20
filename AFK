@@ -234,21 +234,49 @@ StatusLabel.TextColor3 = isOwner and Color3.fromRGB(255, 215, 0) or Color3.fromR
 StatusLabel.TextSize = 15
 
 --------------------------------------------------
--- AFK Timer & Anti-Idle
+-- Map Session Timer (من وقت الدخول للماب) & Anti-Idle
 --------------------------------------------------
 
-local startTime = tick()
+local sessionKey = "WALK_MAP_JOIN_" .. tostring(game.JobId) .. "_" .. tostring(player.UserId)
+
+local function getMapJoinTime()
+    if type(shared) == "table" and type(shared[sessionKey]) == "number" then
+        return shared[sessionKey]
+    end
+
+    local now = os.clock()
+    local serverTime = 0
+    pcall(function()
+        serverTime = workspace:GetServerTimeNow()
+    end)
+
+    local joinReference = now
+    if serverTime and serverTime > 0 then
+        local distributed = workspace.DistributedGameTime
+        if type(distributed) == "number" and distributed > 0 then
+            joinReference = now - math.min(distributed, now)
+        end
+    end
+
+    if type(shared) == "table" then
+        shared[sessionKey] = joinReference
+    end
+
+    return joinReference
+end
+
+local mapStartTime = getMapJoinTime()
 
 RunService.RenderStepped:Connect(function()
     if not ScreenGui.Parent then
         return
     end
 
-    local currentTime = tick() - startTime
-    local days = math.floor(currentTime / 86400)
-    local hours = math.floor((currentTime % 86400) / 3600)
-    local minutes = math.floor((currentTime % 3600) / 60)
-    local seconds = math.floor(currentTime % 60)
+    local elapsed = math.max(0, os.clock() - mapStartTime)
+    local days = math.floor(elapsed / 86400)
+    local hours = math.floor((elapsed % 86400) / 3600)
+    local minutes = math.floor((elapsed % 3600) / 60)
+    local seconds = math.floor(elapsed % 60)
 
     TimerLabel.Text = string.format("%03d:%02d:%02d", hours + (days * 24), minutes, seconds)
     DayLabel.Text = "day : " .. tostring(days)
@@ -394,7 +422,10 @@ local function applyGitHubCommands()
     end
 
     if data.resetTimer == true then
-        startTime = tick()
+        mapStartTime = os.clock()
+        if type(shared) == "table" then
+            shared[sessionKey] = mapStartTime
+        end
     end
 
     if isOwner then
