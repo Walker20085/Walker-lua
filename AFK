@@ -1,0 +1,201 @@
+-- ══════════════════════════════════════════════════════════════
+--  👑 XK AFK | Anti-AFK Timer
+--  🛡️ Built by ALPHA XK · 6767
+--  ✅ Timer + Day Counter + Auto Anti-AFK
+-- ══════════════════════════════════════════════════════════════
+
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
+local VirtualUser = game:GetService("VirtualUser")
+local player = Players.LocalPlayer
+
+if CoreGui:FindFirstChild("XKAFKGui") then
+    CoreGui.XKAFKGui:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "XKAFKGui"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+MainFrame.Position = UDim2.new(0.5, -135, 0.5, -135)
+MainFrame.Size = UDim2.new(0, 270, 0, 270)
+MainFrame.Active = true
+MainFrame.Draggable = true
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 12)
+UICorner.Parent = MainFrame
+
+local UIStroke = Instance.new("UIStroke")
+UIStroke.Parent = MainFrame
+UIStroke.Color = Color3.fromRGB(220, 20, 20)
+UIStroke.Thickness = 2.5
+
+local ParticleContainer = Instance.new("Folder")
+ParticleContainer.Name = "Particles"
+ParticleContainer.Parent = MainFrame
+
+task.spawn(function()
+    while ScreenGui.Parent do
+        local dot = Instance.new("Frame")
+        dot.Size = UDim2.new(0, math.random(4, 8), 0, math.random(4, 8))
+        dot.Position = UDim2.new(math.random(0, 95)/100, 0, 0, -10)
+        dot.BackgroundColor3 = Color3.fromRGB(255, 30, 30)
+        dot.BorderSizePixel = 0
+        dot.Parent = ParticleContainer
+
+        local dotCorner = Instance.new("UICorner")
+        dotCorner.CornerRadius = UDim.new(1, 0)
+        dotCorner.Parent = dot
+
+        task.spawn(function()
+            local duration = math.random(3, 6)
+            local elapsed = 0
+            local startX = dot.Position.X.Scale
+            while elapsed < duration and dot.Parent do
+                elapsed = elapsed + RunService.RenderStepped:Wait()
+                local alpha = elapsed / duration
+                dot.Position = UDim2.new(startX + math.sin(alpha * 10) * 0.05, 0, alpha, 0)
+            end
+            dot:Destroy()
+        end)
+
+        task.wait(0.3)
+    end
+end)
+
+local TopBar = Instance.new("Frame")
+TopBar.Parent = MainFrame
+TopBar.BackgroundTransparency = 1
+TopBar.Size = UDim2.new(1, 0, 0, 45)
+
+local PlayerImage = Instance.new("ImageLabel")
+PlayerImage.Parent = TopBar
+PlayerImage.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+PlayerImage.Position = UDim2.new(0, 10, 0, 8)
+PlayerImage.Size = UDim2.new(0, 30, 0, 30)
+PlayerImage.Image = Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
+
+local ImgCorner = Instance.new("UICorner")
+ImgCorner.CornerRadius = UDim.new(1, 0)
+ImgCorner.Parent = PlayerImage
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Parent = TopBar
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Position = UDim2.new(0, 48, 0, 10)
+TitleLabel.Size = UDim2.new(0, 160, 0, 25)
+TitleLabel.Font = Enum.Font.SourceSansBold
+TitleLabel.Text = "XK : AFK"
+TitleLabel.TextColor3 = Color3.fromRGB(255, 30, 30)
+TitleLabel.TextSize = 16
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local SettingsBtn = Instance.new("TextButton")
+SettingsBtn.Parent = TopBar
+SettingsBtn.BackgroundTransparency = 1
+SettingsBtn.Position = UDim2.new(1, -38, 0, 8)
+SettingsBtn.Size = UDim2.new(0, 30, 0, 30)
+SettingsBtn.Font = Enum.Font.SourceSansBold
+SettingsBtn.Text = "⚙"
+SettingsBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+SettingsBtn.TextSize = 22
+
+local SettingsMenu = Instance.new("Frame")
+SettingsMenu.Name = "SettingsMenu"
+SettingsMenu.Parent = MainFrame
+SettingsMenu.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+SettingsMenu.Position = UDim2.new(1, -110, 0, 45)
+SettingsMenu.Size = UDim2.new(0, 100, 0, 35)
+SettingsMenu.Visible = false
+
+local MenuCorner = Instance.new("UICorner")
+MenuCorner.CornerRadius = UDim.new(0, 6)
+MenuCorner.Parent = SettingsMenu
+
+local MenuStroke = Instance.new("UIStroke")
+MenuStroke.Parent = SettingsMenu
+MenuStroke.Color = Color3.fromRGB(150, 20, 20)
+
+local DeleteBtn = Instance.new("TextButton")
+DeleteBtn.Parent = SettingsMenu
+DeleteBtn.BackgroundTransparency = 1
+DeleteBtn.Size = UDim2.new(1, 0, 1, 0)
+DeleteBtn.Font = Enum.Font.SourceSansBold
+DeleteBtn.Text = "حذف السكربت"
+DeleteBtn.TextColor3 = Color3.fromRGB(255, 60, 60)
+DeleteBtn.TextSize = 14
+
+SettingsBtn.MouseButton1Click:Connect(function()
+    SettingsMenu.Visible = not SettingsMenu.Visible
+end)
+
+DeleteBtn.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+local Divider = Instance.new("Frame")
+Divider.Parent = MainFrame
+Divider.BackgroundColor3 = Color3.fromRGB(200, 20, 20)
+Divider.BorderSizePixel = 0
+Divider.Position = UDim2.new(0.05, 0, 0, 48)
+Divider.Size = UDim2.new(0.9, 0, 0, 2)
+
+local TimerLabel = Instance.new("TextLabel")
+TimerLabel.Parent = MainFrame
+TimerLabel.BackgroundTransparency = 1
+TimerLabel.Position = UDim2.new(0, 0, 0, 75)
+TimerLabel.Size = UDim2.new(1, 0, 0, 40)
+TimerLabel.Font = Enum.Font.GothamBold
+TimerLabel.Text = "000:00:00"
+TimerLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+TimerLabel.TextSize = 24
+
+local DayLabel = Instance.new("TextLabel")
+DayLabel.Parent = MainFrame
+DayLabel.BackgroundTransparency = 1
+DayLabel.Position = UDim2.new(0, 0, 0, 135)
+DayLabel.Size = UDim2.new(1, 0, 0, 30)
+DayLabel.Font = Enum.Font.GothamBold
+DayLabel.Text = "day : 0"
+DayLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+DayLabel.TextSize = 16
+
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Parent = MainFrame
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Position = UDim2.new(0, 0, 0, 200)
+StatusLabel.Size = UDim2.new(1, 0, 0, 30)
+StatusLabel.Font = Enum.Font.SourceSansBold
+StatusLabel.Text = "Anti-AFK: Active"
+StatusLabel.TextColor3 = Color3.fromRGB(255, 40, 40)
+StatusLabel.TextSize = 16
+
+local startTime = tick()
+RunService.RenderStepped:Connect(function()
+    if not ScreenGui.Parent then return end
+    local currentTime = tick() - startTime
+    local days = math.floor(currentTime / 86400)
+    local hours = math.floor((currentTime % 86400) / 3600)
+    local minutes = math.floor((currentTime % 3600) / 60)
+    local seconds = math.floor(currentTime % 60)
+    TimerLabel.Text = string.format("%03d:%02d:%02d", hours + (days * 24), minutes, seconds)
+    DayLabel.Text = "day : " .. tostring(days)
+end)
+
+player.Idled:Connect(function()
+    VirtualUser:Button2Down(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+    task.wait(1)
+    VirtualUser:Button2Up(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+end)
+
+print("===========================================")
+print("👑 XK AFK — Built by ALPHA XK · 6767")
+print("✅ Timer + Anti-AFK Loaded")
+print("===========================================")
