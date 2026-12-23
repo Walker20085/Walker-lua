@@ -1,15 +1,16 @@
--- WALK HUB | Wide Semi-Square Dark Interface + WALK Intro + 7 Tabs + Image Toggle Button (95127167703799)
+-- WALK HUB | Wide Semi-Square Dark Interface + WALK Intro + 7 Tabs + Image Toggle Button (95127167703799) + GitHub Auto-Check (60s)
 -- Place inside StarterPlayerScripts or execute via executor
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
 -- Cleanup old GUIs if re-executed
-for _, name in ipairs({ "WalkHubUI", "WalkHubToggleUI", "DeltaCustomUI", "WalkerIntro" }) do
+for _, name in ipairs({ "WalkHubUI", "WalkHubToggleUI", "DeltaCustomUI", "WalkerIntro", "WalkRemoteNotice" }) do
 	local existing = playerGui:FindFirstChild(name)
 	if existing then
 		existing:Destroy()
@@ -17,6 +18,9 @@ for _, name in ipairs({ "WalkHubUI", "WalkHubToggleUI", "DeltaCustomUI", "Walker
 end
 
 local IMAGE_ID = "rbxassetid://95127167703799"
+local RAW_URL = "https://raw.githubusercontent.com/Walker20085/Walker-bans/refs/heads/main/commands.json"
+local API_URL = "https://api.github.com/repos/Walker20085/Walker-bans/contents/commands.json"
+local CHECK_INTERVAL = 60 -- يفحص كل 60 ثانية تلقائياً
 
 -- ========================================================
 -- 🎬 INTRO — WALK
@@ -445,6 +449,173 @@ end)
 UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		dragging = false
+	end
+end)
+
+-- ========================================================
+-- 🌐 GITHUB REMOTE COMMANDS — AUTO CHECK EVERY 60 SECONDS
+-- ========================================================
+local lastBroadcast = ""
+local lastPrivateMsg = ""
+
+local function showRemoteNotice(titleText, bodyText)
+	local existing = playerGui:FindFirstChild("WalkRemoteNotice")
+	if existing then existing:Destroy() end
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "WalkRemoteNotice"
+	gui.DisplayOrder = 999998
+	gui.ResetOnSpawn = false
+	gui.Parent = playerGui
+
+	local box = Instance.new("Frame")
+	box.AnchorPoint = Vector2.new(0.5, 0)
+	box.Position = UDim2.new(0.5, 0, 0, 22)
+	box.Size = UDim2.new(0, 420, 0, 86)
+	box.BackgroundColor3 = Color3.fromRGB(14, 14, 17)
+	box.BorderSizePixel = 0
+	box.Parent = gui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 9)
+	corner.Parent = box
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(255, 255, 255)
+	stroke.Thickness = 1
+	stroke.Transparency = 0.78
+	stroke.Parent = box
+
+	local tLabel = Instance.new("TextLabel")
+	tLabel.Position = UDim2.new(0, 12, 0, 8)
+	tLabel.Size = UDim2.new(1, -24, 0, 22)
+	tLabel.BackgroundTransparency = 1
+	tLabel.Text = titleText
+	tLabel.TextColor3 = Color3.fromRGB(245, 245, 248)
+	tLabel.Font = Enum.Font.GothamBold
+	tLabel.TextSize = 13
+	tLabel.TextXAlignment = Enum.TextXAlignment.Right
+	tLabel.Parent = box
+
+	local bLabel = Instance.new("TextLabel")
+	bLabel.Position = UDim2.new(0, 12, 0, 34)
+	bLabel.Size = UDim2.new(1, -24, 0, 42)
+	bLabel.BackgroundTransparency = 1
+	bLabel.TextWrapped = true
+	bLabel.Text = bodyText
+	bLabel.TextColor3 = Color3.fromRGB(210, 210, 218)
+	bLabel.Font = Enum.Font.GothamMedium
+	bLabel.TextSize = 12
+	bLabel.TextXAlignment = Enum.TextXAlignment.Right
+	bLabel.Parent = box
+
+	task.delay(6, function()
+		if gui and gui.Parent then gui:Destroy() end
+	end)
+end
+
+local function isInList(list, userId)
+	if type(list) ~= "table" then return false end
+	for _, id in ipairs(list) do
+		if tostring(id) == tostring(userId) then
+			return true
+		end
+	end
+	return false
+end
+
+local function b64Decode(data)
+	data = data:gsub("[^A-Za-z0-9+/=]", "")
+	local chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	return (data:gsub(".", function(x)
+		if x == "=" then return "" end
+		local r, f = "", (chars:find(x, 1, true) - 1)
+		for i = 6, 1, -1 do
+			r = r .. (f % 2^i - f % 2^(i - 1) > 0 and "1" or "0")
+		end
+		return r
+	end):gsub("%d%d%d?%d?%d?%d?%d?%d?", function(x)
+		if #x ~= 8 then return "" end
+		local c = 0
+		for i = 1, 8 do
+			c = c + (x:sub(i, i) == "1" and 2^(8 - i) or 0)
+		end
+		return string.char(c)
+	end))
+end
+
+local function fetchCommandsJson()
+	-- 1) Raw مع كسر الكاش
+	local ok, raw = pcall(function()
+		return game:HttpGet(RAW_URL .. "?cb=" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999)))
+	end)
+	if ok and type(raw) == "string" and raw:sub(1, 1) == "{" then
+		return raw
+	end
+
+	-- 2) احتياطي عبر GitHub API
+	local apiOk, apiRaw = pcall(function()
+		return game:HttpGet(API_URL .. "?t=" .. tostring(os.time()))
+	end)
+	if apiOk and apiRaw then
+		local decOk, apiObj = pcall(function()
+			return HttpService:JSONDecode(apiRaw)
+		end)
+		if decOk and type(apiObj) == "table" and type(apiObj.content) == "string" then
+			return b64Decode(apiObj.content)
+		end
+	end
+
+	return nil
+end
+
+task.spawn(function()
+	local myId = tostring(player.UserId)
+
+	while ScreenGui.Parent do
+		local raw = fetchCommandsJson()
+		if raw then
+			local decodedOk, data = pcall(function()
+				return HttpService:JSONDecode(raw)
+			end)
+
+			if decodedOk and type(data) == "table" then
+				-- 1) Ban check
+				if isInList(data.bans, myId) then
+					ScreenGui:Destroy()
+					ToggleGui:Destroy()
+					player:Kick("تم حظرك من استخدام WALK HUB.")
+					break
+				end
+
+				-- 2) Kick check
+				if isInList(data.kicks, myId) then
+					player:Kick("تم طردك بواسطة إدارة WALK HUB.")
+					break
+				end
+
+				-- 3) Private message
+				if type(data.messages) == "table" then
+					local msg = data.messages[myId]
+					if type(msg) == "string" and msg ~= "" and msg ~= lastPrivateMsg then
+						lastPrivateMsg = msg
+						showRemoteNotice("رسالة خاصة من WALK HUB", msg)
+					end
+				end
+
+				-- 4) Broadcast to all
+				if type(data.broadcast) == "string" and data.broadcast ~= "" and data.broadcast ~= lastBroadcast then
+					lastBroadcast = data.broadcast
+					showRemoteNotice("إعلان عام — WALK HUB", data.broadcast)
+				end
+
+				if type(data.poll_seconds) == "number" and data.poll_seconds >= 10 then
+					CHECK_INTERVAL = data.poll_seconds
+				end
+			end
+		end
+
+		task.wait(CHECK_INTERVAL)
 	end
 end)
 
