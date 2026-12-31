@@ -248,10 +248,12 @@ MainBorder.Color = Color3.new(1, 1, 1)
 MainBorder.Thickness = 1
 MainBorder.Transparency = 0.82
 
+
 local TopBar = Instance.new("Frame")
 TopBar.Size = UDim2.new(1, 0, 0, 44)
 TopBar.BackgroundColor3 = Color3.fromRGB(18, 18, 21)
 TopBar.BorderSizePixel = 0
+TopBar.ZIndex = 2
 TopBar.Parent = MainFrame
 Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 10)
 
@@ -316,6 +318,7 @@ Sidebar.BorderSizePixel = 0
 Sidebar.ScrollBarThickness = 2
 Sidebar.CanvasSize = UDim2.new(0, 0, 0, 0)
 Sidebar.AutomaticCanvasSize = Enum.AutomaticSize.Y
+Sidebar.ZIndex = 2
 Sidebar.Parent = MainFrame
 Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 8)
 local sbs = Instance.new("UIStroke", Sidebar)
@@ -336,6 +339,7 @@ ContentHolder.Position = UDim2.new(0, 174, 0, 56)
 ContentHolder.Size = UDim2.new(1, -186, 1, -68)
 ContentHolder.BackgroundColor3 = Color3.fromRGB(16, 16, 19)
 ContentHolder.BorderSizePixel = 0
+ContentHolder.ZIndex = 2
 ContentHolder.Parent = MainFrame
 Instance.new("UICorner", ContentHolder).CornerRadius = UDim.new(0, 8)
 local chs = Instance.new("UIStroke", ContentHolder)
@@ -344,6 +348,23 @@ chs.Color = Color3.new(1, 1, 1); chs.Thickness = 1; chs.Transparency = 0.92
 local TabsData = { "الرئيسية", "الاعب", "المضادات", "الاستهداف", "الاقتراحات", "الاخبار", "الاخرى" }
 local TabPages = {}
 local TabButtons = {}
+
+
+-- ================= UI CLICK SOUND (6976440355) =================
+local WalkHubClickSound = Instance.new("Sound")
+WalkHubClickSound.Name = "WalkHubClickSound"
+WalkHubClickSound.SoundId = "rbxassetid://6976440355"
+WalkHubClickSound.Volume = 0.7
+WalkHubClickSound.Parent = SoundService
+
+local function playHubClick()
+	pcall(function()
+		local s = WalkHubClickSound:Clone()
+		s.Parent = SoundService
+		s:Play()
+		game:GetService("Debris"):AddItem(s, 3)
+	end)
+end
 
 local function selectTab(tabName)
 	for name, page in pairs(TabPages) do page.Visible = (name == tabName) end
@@ -405,7 +426,7 @@ for i, tabName in ipairs(TabsData) do
 		h.Parent = page
 	end
 
-	btn.MouseButton1Click:Connect(function() selectTab(tabName) end)
+	btn.MouseButton1Click:Connect(function() playHubClick(); selectTab(tabName) end)
 end
 
 print("[WALK HUB] UI built")
@@ -1392,7 +1413,7 @@ end
 do
 	local active = false
 	local clickSound = Instance.new("Sound", SoundService)
-	clickSound.SoundId = "rbxassetid://129273414525214"
+	clickSound.SoundId = "rbxassetid://6976440355"
 	clickSound.Volume = 0.9
 	local blockedCommands = { "ice", "jail", "logs", "clogs", "cmdbar", "nv", "nightvision", "warp", "title", "blur", "alerts", "bing", "dog", "fling", "explode", "re", "res", "loopwarp", "sit", "lay", "seated", "freeze", "stun", "ragdoll", "kill", "damage", "godmode", "fly", "speed", "noclip", "invisible", "size", "scale" }
 	local function isBlocked(cmd)
@@ -1439,7 +1460,7 @@ do
 	local isBlocking = false
 	local hookedFunctions = {}
 	local clickSound = Instance.new("Sound", SoundService)
-	clickSound.SoundId = "rbxassetid://129273414525214"
+	clickSound.SoundId = "rbxassetid://6976440355"
 	clickSound.Volume = 0
 	local function activateProtection()
 		pcall(function()
@@ -1864,31 +1885,6 @@ do
 end
 
 
--- 14. Anti-Lag
-do
-	function HubShield.RunAntiLag()
-		pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
-		pcall(function()
-			Lighting.GlobalShadows = false
-			Lighting.FogEnd = 9e9
-			for _, v in ipairs(Lighting:GetDescendants()) do
-				if v:IsA("PostEffect") then v.Enabled = false end
-			end
-		end)
-		for _, obj in ipairs(Workspace:GetDescendants()) do
-			if obj:IsA("BasePart") then
-				obj.Material = Enum.Material.SmoothPlastic
-				obj.Reflectance = 0
-			elseif obj:IsA("Decal") or obj:IsA("Texture") then
-				obj.Transparency = 1
-			elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
-				obj.Enabled = false
-			end
-		end
-		hsNotify("Anti-Lag", "تم تشغيل مضاد اللاق")
-		return true
-	end
-end
 
 -- 15. Somla Anti-Lag
 do
@@ -1923,17 +1919,16 @@ end
 -- ═══════════════════════════════════════════════════════
 local antiPage = TabPages["المضادات"]
 
-makeDotToggle(1, "مضاد الفراغ (Anti-Void)", function(s) HubShield.SetAntiVoid(s) end, antiPage)
-makeDotToggle(2, "مضاد التطير (Anti-Fling)", function(s) HubShield.SetAntiFling(s) end, antiPage)
-makeDotToggle(3, "مضاد واجهات التخريب (Anti-Gameplay-Paused)", function(s) HubShield.SetAntiGameplayPaused(s) end, antiPage)
-makeDotToggle(4, "مضاد التفعيل (Anti-Activate)", function(s) HubShield.SetAntiActivate(s) end, antiPage)
-makeDotToggle(5, "مضاد الموت (Anti-Death)", function(s) HubShield.SetAntiDeath(s) end, antiPage)
-makeDotToggle(6, "مضاد الكلبشة (Anti-Cuff)", function(s) HubShield.SetAntiCuff(s) end, antiPage)
-makeDotToggle(7, "حماية Walker", function(s) HubShield.SetWalkerProtection(s) end, antiPage)
-makeDotToggle(8, "حماية أبو علي", function(s) HubShield.SetAbuAliProtection(s) end, antiPage)
+makeDotToggle(1, "مضاد AFK + AntiKick — 🇮🇶JAFAR🇮🇶", function(s) HubShield.SetAntiAFK(s) end, antiPage)
+makeDotToggle(2, "مضاد الفراغ (Anti-Void)", function(s) HubShield.SetAntiVoid(s) end, antiPage)
+makeDotToggle(3, "مضاد التطير (Anti-Fling)", function(s) HubShield.SetAntiFling(s) end, antiPage)
+makeDotToggle(4, "مضاد واجهات التخريب (Anti-Gameplay-Paused)", function(s) HubShield.SetAntiGameplayPaused(s) end, antiPage)
+makeDotToggle(5, "مضاد التفعيل (Anti-Activate)", function(s) HubShield.SetAntiActivate(s) end, antiPage)
+makeDotToggle(6, "مضاد الموت (Anti-Death)", function(s) HubShield.SetAntiDeath(s) end, antiPage)
+makeDotToggle(7, "مضاد الكلبشة (Anti-Cuff)", function(s) HubShield.SetAntiCuff(s) end, antiPage)
 -- زر مدمج واحد لمضادات النسخ يفتح قائمة اختيار كل مضادات النسخ
 local copyMenuCard = Instance.new("Frame")
-copyMenuCard.LayoutOrder = 9
+copyMenuCard.LayoutOrder = 8
 copyMenuCard.Size = UDim2.new(1, 0, 0, 42)
 copyMenuCard.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
 copyMenuCard.BorderSizePixel = 0
@@ -1954,7 +1949,8 @@ Instance.new("UICorner", copyMenuBtn).CornerRadius = UDim.new(0, 8)
 
 local copyMenuPanel = Instance.new("Frame", copyMenuCard)
 copyMenuPanel.Position = UDim2.new(0, 8, 0, 48)
-copyMenuPanel.Size = UDim2.new(1, -16, 0, 214)
+copyMenuPanel.Size = UDim2.new(1, -16, 0, 344)
+copyMenuPanel.AutomaticSize = Enum.AutomaticSize.Y
 copyMenuPanel.BackgroundTransparency = 1
 
 local cmLayout = Instance.new("UIListLayout", copyMenuPanel)
@@ -2052,34 +2048,33 @@ local _, setCopy2UI = makeSubCopyToggle(4, "حماية نسخ 2 (JailCell / Free
 	HubShield.SetProtectCopy2(s)
 end)
 
+local _, setDanceSubUI = makeSubCopyToggle(5, "حماية الرقص (Anti-Dance)", function(s)
+	HubShield.SetAntiDance(s)
+end)
+
+local _, setWalkerSubUI = makeSubCopyToggle(6, "حماية Walker", function(s)
+	HubShield.SetWalkerProtection(s)
+end)
+
+local _, setAbuAliSubUI = makeSubCopyToggle(7, "حماية ابو علي", function(s)
+	HubShield.SetAbuAliProtection(s)
+end)
+
 local copyMenuOpen = false
 copyMenuBtn.MouseButton1Click:Connect(function()
 	copyMenuOpen = not copyMenuOpen
 	copyMenuBtn.Text = copyMenuOpen and "🛡️ مضادات النسخ (إخفاء القائمة)  ▴" or "🛡️ مضادات النسخ (اضغط للاختيار)  ▾"
 	TweenService:Create(copyMenuCard, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = copyMenuOpen and UDim2.new(1, 0, 0, 272) or UDim2.new(1, 0, 0, 42)
+		Size = copyMenuOpen and UDim2.new(1, 0, 0, 404) or UDim2.new(1, 0, 0, 42)
 	}):Play()
 end)
 
-makeDotToggle(13, "مضاد رقص (Anti-Dance)", function(s) HubShield.SetAntiDance(s) end, antiPage)
-makeDotToggle(14, "مضاد AFK + AntiKick — 🇮🇶JAFAR🇮🇶", function(s) HubShield.SetAntiAFK(s) end, antiPage)
 
-local antiLagBtn = Instance.new("TextButton")
-antiLagBtn.LayoutOrder = 15
-antiLagBtn.Size = UDim2.new(1, 0, 0, 36)
-antiLagBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
-antiLagBtn.Text = "مضاد اللاق (Anti-Lag)"
-antiLagBtn.TextColor3 = Color3.fromRGB(240, 240, 245)
-antiLagBtn.Font = Enum.Font.GothamBold
-antiLagBtn.TextSize = 12
-antiLagBtn.Parent = antiPage
-Instance.new("UICorner", antiLagBtn).CornerRadius = UDim.new(0, 8)
-antiLagBtn.MouseButton1Click:Connect(function() HubShield.RunAntiLag() end)
 
-makeDotToggle(16, "مضاد لاق الصملة (Somla Anti-Lag)", function(s) HubShield.SetSomlaAntiLag(s) end, antiPage)
+makeDotToggle(9, "مضاد لاق الصملة (Somla Anti-Lag)", function(s) HubShield.SetSomlaAntiLag(s) end, antiPage)
 
 local stopAllBtn = Instance.new("TextButton")
-stopAllBtn.LayoutOrder = 17
+stopAllBtn.LayoutOrder = 10
 stopAllBtn.Size = UDim2.new(1, 0, 0, 36)
 stopAllBtn.BackgroundColor3 = Color3.fromRGB(48, 22, 24)
 stopAllBtn.Text = "إيقاف جميع الحمايات"
@@ -2101,7 +2096,7 @@ stopAllBtn.MouseButton1Click:Connect(function()
 	HubShield.SetAntiSpam(false)
 	HubShield.SetProtectCopy(false)
 	HubShield.SetProtectCopy2(false)
-	setVexUI(false); setCopy1UI(false); setCopy2UI(false)
+	setVexUI(false); setCopy1UI(false); setCopy2UI(false); setDanceSubUI(false); setWalkerSubUI(false); setAbuAliSubUI(false)
 	HubShield.SetAntiDance(false)
 	HubShield.SetAntiAFK(false)
 	HubShield.SetSomlaAntiLag(false)
@@ -3804,12 +3799,72 @@ task.spawn(function()
 	end
 end)
 
--- ================= TOGGLE + DRAG =================
+-- ================= TOGGLE + DRAG (WITH SCALE ANIMATION) =================
+local uiScale = MainFrame:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+uiScale.Scale = 1
+uiScale.Parent = MainFrame
+
+local glowScale = GlowHolder:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+glowScale.Scale = 1
+glowScale.Parent = GlowHolder
+
+local floatScale = ToggleBtn:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+floatScale.Scale = 1
+floatScale.Parent = ToggleBtn
+
 local isOpen = true
+local isAnimating = false
+
 local function setHubVisible(state)
 	isOpen = state
-	ScreenGui.Enabled = state
-	ToggleStroke.Transparency = state and 0.72 or 0.35
+	if isAnimating then
+		ToggleGui.Enabled = not state
+		ToggleBtn.Visible = not state
+		ScreenGui.Enabled = state
+		MainFrame.Visible = state
+		GlowHolder.Visible = state and SHOW_WHITE_GLOW
+		return
+	end
+	isAnimating = true
+
+	if state then
+		ToggleGui.Enabled = false
+		ToggleBtn.Visible = false
+		floatScale.Scale = 1
+
+		uiScale.Scale = 0.82
+		glowScale.Scale = 0.82
+		ScreenGui.Enabled = true
+		MainFrame.Visible = true
+		GlowHolder.Visible = SHOW_WHITE_GLOW
+		local showMain = TweenService:Create(uiScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1})
+		local showGlow = TweenService:Create(glowScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1})
+		showMain:Play()
+		showGlow:Play()
+		showMain.Completed:Wait()
+		ToggleStroke.Transparency = 0.72
+	else
+		local hideMain = TweenService:Create(uiScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Scale = 0.82})
+		local hideGlow = TweenService:Create(glowScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Scale = 0.82})
+		hideMain:Play()
+		hideGlow:Play()
+		hideMain.Completed:Wait()
+		MainFrame.Visible = false
+		GlowHolder.Visible = false
+		ScreenGui.Enabled = false
+		uiScale.Scale = 1
+		glowScale.Scale = 1
+
+		ToggleGui.Enabled = true
+		floatScale.Scale = 0.2
+		ToggleBtn.Visible = true
+		local showBtn = TweenService:Create(floatScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1})
+		showBtn:Play()
+		showBtn.Completed:Wait()
+		ToggleStroke.Transparency = 0.35
+	end
+
+	isAnimating = false
 end
 
 local btnDragging = false
@@ -3845,12 +3900,13 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 GlowToggle.MouseButton1Click:Connect(function()
+	playHubClick()
 	SHOW_WHITE_GLOW = not SHOW_WHITE_GLOW
 	GlowHolder.Visible = SHOW_WHITE_GLOW
 	GlowToggle.Text = SHOW_WHITE_GLOW and "Glow: ON" or "Glow: OFF"
 end)
 
-CloseBtn.MouseButton1Click:Connect(function() setHubVisible(false) end)
+CloseBtn.MouseButton1Click:Connect(function() playHubClick(); setHubVisible(false) end)
 
 local dragging = false
 local dragStart, startMainPos, startGlowPos
@@ -3975,7 +4031,8 @@ task.spawn(function()
 	ff:Play(); ff.Completed:Wait()
 	IntroGui:Destroy()
 
-	ToggleGui.Enabled = true
+	ToggleGui.Enabled = false
+	ToggleBtn.Visible = false
 	setHubVisible(true)
 
 	MainFrame.Size = UDim2.new(0, 610, 0, 345)
